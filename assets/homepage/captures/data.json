@@ -56,19 +56,19 @@
      "w": 920,
      "h": 158,
      "bytes": 19582,
-     "ms": 138.7
+     "ms": 130.4
     },
     "2": {
      "w": 1840,
      "h": 316,
      "bytes": 41916,
-     "ms": 136.7
+     "ms": 152.3
     },
     "3": {
      "w": 2760,
      "h": 474,
      "bytes": 63563,
-     "ms": 157.9
+     "ms": 127.3
     }
    }
   },
@@ -79,19 +79,19 @@
      "w": 952,
      "h": 190,
      "bytes": 21859,
-     "ms": 100.3
+     "ms": 142.6
     },
     "2": {
      "w": 1904,
      "h": 380,
      "bytes": 46816,
-     "ms": 105.2
+     "ms": 157.0
     },
     "3": {
      "w": 2856,
      "h": 570,
      "bytes": 72009,
-     "ms": 127.8
+     "ms": 158.8
     }
    }
   },
@@ -102,19 +102,19 @@
      "w": 296,
      "h": 158,
      "bytes": 8053,
-     "ms": 102.4
+     "ms": 128.1
     },
     "2": {
      "w": 592,
      "h": 316,
      "bytes": 17206,
-     "ms": 101.6
+     "ms": 115.5
     },
     "3": {
      "w": 888,
      "h": 474,
      "bytes": 26079,
-     "ms": 104.0
+     "ms": 119.9
     }
    }
   },
@@ -125,19 +125,19 @@
      "w": 328,
      "h": 190,
      "bytes": 9443,
-     "ms": 130.0
+     "ms": 149.8
     },
     "2": {
      "w": 656,
      "h": 380,
      "bytes": 20597,
-     "ms": 140.4
+     "ms": 134.5
     },
     "3": {
      "w": 984,
      "h": 570,
      "bytes": 31633,
-     "ms": 154.8
+     "ms": 156.2
     }
    }
   },
@@ -148,19 +148,19 @@
      "w": 920,
      "h": 313,
      "bytes": 27187,
-     "ms": 109.7
+     "ms": 113.2
     },
     "2": {
      "w": 1840,
      "h": 625,
      "bytes": 62675,
-     "ms": 114.6
+     "ms": 131.6
     },
     "3": {
      "w": 2760,
      "h": 938,
      "bytes": 102213,
-     "ms": 163.6
+     "ms": 153.0
     }
    }
   },
@@ -171,19 +171,19 @@
      "w": 952,
      "h": 345,
      "bytes": 29555,
-     "ms": 109.1
+     "ms": 156.0
     },
     "2": {
      "w": 1904,
      "h": 689,
      "bytes": 69155,
-     "ms": 114.5
+     "ms": 163.1
     },
     "3": {
      "w": 2856,
      "h": 1034,
      "bytes": 113131,
-     "ms": 168.7
+     "ms": 165.2
     }
    }
   },
@@ -194,19 +194,19 @@
      "w": 568,
      "h": 327,
      "bytes": 43861,
-     "ms": 144.6
+     "ms": 122.8
     },
     "2": {
      "w": 1137,
      "h": 654,
      "bytes": 99586,
-     "ms": 162.4
+     "ms": 111.7
     },
     "3": {
      "w": 1705,
      "h": 981,
      "bytes": 160206,
-     "ms": 164.9
+     "ms": 129.1
     }
    }
   },
@@ -217,19 +217,19 @@
      "w": 600,
      "h": 359,
      "bytes": 44455,
-     "ms": 110.0
+     "ms": 159.3
     },
     "2": {
      "w": 1201,
      "h": 718,
      "bytes": 101131,
-     "ms": 109.3
+     "ms": 159.4
     },
     "3": {
      "w": 1801,
      "h": 1077,
      "bytes": 162646,
-     "ms": 131.8
+     "ms": 166.3
     }
    }
   },
@@ -240,19 +240,19 @@
      "w": 920,
      "h": 491,
      "bytes": 47840,
-     "ms": 116.2
+     "ms": 117.4
     },
     "2": {
      "w": 1840,
      "h": 981,
      "bytes": 106975,
-     "ms": 138.7
+     "ms": 136.2
     },
     "3": {
      "w": 2760,
      "h": 1472,
      "bytes": 170274,
-     "ms": 189.0
+     "ms": 191.8
     }
    }
   },
@@ -263,19 +263,19 @@
      "w": 952,
      "h": 523,
      "bytes": 50920,
-     "ms": 124.7
+     "ms": 116.7
     },
     "2": {
      "w": 1904,
      "h": 1045,
      "bytes": 114628,
-     "ms": 137.8
+     "ms": 137.3
     },
     "3": {
      "w": 2856,
      "h": 1568,
      "bytes": 182435,
-     "ms": 160.4
+     "ms": 187.5
     }
    }
   }
@@ -316,7 +316,7 @@
     426.96,
     246.0
    ],
-   "bytes": 121742,
+   "bytes": 121756,
    "selector": "#cars table",
    "thumb": "cars-pdf.webp"
   }
@@ -343,7 +343,7 @@
    "w": 1157,
    "h": 674,
    "bytes": 100118,
-   "ms": 713.1
+   "ms": 791.3
   },
   "pdf": {
    "file": "gt-cars.pdf",
@@ -365,16 +365,16 @@
     "params": {
      "url": "about:blank"
     },
-    "t": 0.29,
+    "t": 0.8,
     "bytes": 94
    },
    {
     "dir": "in",
     "id": 2,
     "result": {
-     "targetId": "91774A7B06FC6CE806B43762A0DC8A55"
+     "targetId": "49748EFB8C203D38E859D6E46AFC0793"
     },
-    "t": 18.44,
+    "t": 15.87,
     "bytes": 70,
     "method": "Target.createTarget"
    },
@@ -383,10 +383,10 @@
     "id": 3,
     "method": "Target.attachToTarget",
     "params": {
-     "targetId": "91774A7B06FC6CE806B43762A0DC8A55",
+     "targetId": "49748EFB8C203D38E859D6E46AFC0793",
      "flatten": true
     },
-    "t": 18.55,
+    "t": 15.99,
     "bytes": 139
    },
    {
@@ -394,24 +394,24 @@
     "method": "Target.attachedToTarget",
     "params": {
      "targetInfo": {
-      "targetId": "91774A7B06FC6CE806B43762A0DC8A55",
+      "targetId": "49748EFB8C203D38E859D6E46AFC0793",
       "type": "page",
       "title": "about:blank",
       "url": "about:blank",
       "attached": true,
       "canAccessOpener": false,
-      "browserContextId": "56E4FCDA8DF9D504DD186EBD48D13509"
+      "browserContextId": "5513E54B32E140F05FC62822498EF69B"
      },
      "waitingForDebugger": false
     },
-    "t": 23.75,
+    "t": 20.38,
     "bytes": 354
    },
    {
     "dir": "in",
     "id": 3,
     "result": {},
-    "t": 23.86,
+    "t": 20.45,
     "bytes": 71,
     "method": "Target.attachToTarget"
    },
@@ -420,14 +420,14 @@
     "id": 4,
     "method": "Page.enable",
     "params": {},
-    "t": 23.92,
+    "t": 20.51,
     "bytes": 98
    },
    {
     "dir": "in",
     "id": 4,
     "result": {},
-    "t": 25.13,
+    "t": 23.31,
     "bytes": 73,
     "method": "Page.enable"
    },
@@ -436,14 +436,14 @@
     "id": 5,
     "method": "DOM.enable",
     "params": {},
-    "t": 25.22,
+    "t": 23.36,
     "bytes": 97
    },
    {
     "dir": "in",
     "id": 5,
     "result": {},
-    "t": 43.52,
+    "t": 40.03,
     "bytes": 73,
     "method": "DOM.enable"
    },
@@ -452,7 +452,7 @@
     "id": 6,
     "method": "Runtime.enable",
     "params": {},
-    "t": 43.58,
+    "t": 40.16,
     "bytes": 101
    },
    {
@@ -463,22 +463,22 @@
       "id": 1,
       "origin": "://",
       "name": "",
-      "uniqueId": "-6073984422063825592.5649990730764323895",
+      "uniqueId": "-1975306888234361811.-7161126514251235568",
       "auxData": {
        "isDefault": true,
        "type": "default",
-       "frameId": "91774A7B06FC6CE806B43762A0DC8A55"
+       "frameId": "49748EFB8C203D38E859D6E46AFC0793"
       }
      }
     },
-    "t": 43.74,
-    "bytes": 312
+    "t": 41.23,
+    "bytes": 313
    },
    {
     "dir": "in",
     "id": 6,
     "result": {},
-    "t": 43.78,
+    "t": 41.28,
     "bytes": 73,
     "method": "Runtime.enable"
    },
@@ -492,21 +492,21 @@
      "deviceScaleFactor": 1.0,
      "mobile": false
     },
-    "t": 43.8,
+    "t": 41.31,
     "bytes": 191
    },
    {
     "dir": "event",
     "method": "Page.frameResized",
     "params": {},
-    "t": 44.08,
+    "t": 42.36,
     "bytes": 95
    },
    {
     "dir": "in",
     "id": 7,
     "result": {},
-    "t": 44.13,
+    "t": 42.37,
     "bytes": 73,
     "method": "Emulation.setDeviceMetricsOverride"
    },
@@ -517,39 +517,39 @@
     "params": {
      "url": "file:///…/report.html"
     },
-    "t": 44.16,
+    "t": 42.43,
     "bytes": 186
    },
    {
     "dir": "event",
     "method": "Page.frameStartedNavigating",
     "params": {
-     "frameId": "91774A7B06FC6CE806B43762A0DC8A55",
+     "frameId": "49748EFB8C203D38E859D6E46AFC0793",
      "url": "file:///…/report.html",
-     "loaderId": "5B448DCF150BB6A602C6BA7FACF0F876",
+     "loaderId": "28005A4ECE3D4432022667FE928132F7",
      "navigationType": "differentDocument"
     },
-    "t": 44.98,
+    "t": 43.15,
     "bytes": 325
    },
    {
     "dir": "event",
     "method": "Page.frameStartedLoading",
     "params": {
-     "frameId": "91774A7B06FC6CE806B43762A0DC8A55"
+     "frameId": "49748EFB8C203D38E859D6E46AFC0793"
     },
-    "t": 45.27,
+    "t": 43.32,
     "bytes": 147
    },
    {
     "dir": "in",
     "id": 8,
     "result": {
-     "frameId": "91774A7B06FC6CE806B43762A0DC8A55",
-     "loaderId": "5B448DCF150BB6A602C6BA7FACF0F876",
+     "frameId": "49748EFB8C203D38E859D6E46AFC0793",
+     "loaderId": "28005A4ECE3D4432022667FE928132F7",
      "isDownload": false
     },
-    "t": 49.11,
+    "t": 47.42,
     "bytes": 187,
     "method": "Page.navigate"
    },
@@ -557,14 +557,14 @@
     "dir": "event",
     "method": "Runtime.executionContextsCleared",
     "params": {},
-    "t": 49.55,
+    "t": 47.95,
     "bytes": 110
    },
    {
     "dir": "event",
     "method": "Runtime.executionContextsCleared",
     "params": {},
-    "t": 51.74,
+    "t": 48.83,
     "bytes": 110
    },
    {
@@ -572,8 +572,8 @@
     "method": "Page.frameNavigated",
     "params": {
      "frame": {
-      "id": "91774A7B06FC6CE806B43762A0DC8A55",
-      "loaderId": "5B448DCF150BB6A602C6BA7FACF0F876",
+      "id": "49748EFB8C203D38E859D6E46AFC0793",
+      "loaderId": "28005A4ECE3D4432022667FE928132F7",
       "url": "file:///…/report.html",
       "domainAndRegistry": "",
       "securityOrigin": "file://",
@@ -590,14 +590,14 @@
      },
      "type": "Navigation"
     },
-    "t": 51.85,
+    "t": 48.87,
     "bytes": 580
    },
    {
     "dir": "event",
     "method": "DOM.documentUpdated",
     "params": {},
-    "t": 54.06,
+    "t": 51.63,
     "bytes": 97
    },
    {
@@ -608,49 +608,49 @@
       "id": 2,
       "origin": "file://",
       "name": "",
-      "uniqueId": "-1338472690368042445.-9135223454125418746",
+      "uniqueId": "7943770122884365985.-5673926076787037492",
       "auxData": {
        "isDefault": true,
        "type": "default",
-       "frameId": "91774A7B06FC6CE806B43762A0DC8A55"
+       "frameId": "49748EFB8C203D38E859D6E46AFC0793"
       }
      }
     },
-    "t": 54.08,
-    "bytes": 317
+    "t": 51.7,
+    "bytes": 316
    },
    {
     "dir": "event",
     "method": "DOM.documentUpdated",
     "params": {},
-    "t": 54.23,
+    "t": 51.77,
     "bytes": 97
    },
    {
     "dir": "event",
     "method": "Page.domContentEventFired",
     "params": {
-     "timestamp": 317047.109302
+     "timestamp": 328926.533139
     },
-    "t": 54.29,
+    "t": 51.78,
     "bytes": 129
    },
    {
     "dir": "event",
     "method": "Page.loadEventFired",
     "params": {
-     "timestamp": 317047.10996
+     "timestamp": 328926.533829
     },
-    "t": 61.26,
-    "bytes": 122
+    "t": 58.51,
+    "bytes": 123
    },
    {
     "dir": "event",
     "method": "Page.frameStoppedLoading",
     "params": {
-     "frameId": "91774A7B06FC6CE806B43762A0DC8A55"
+     "frameId": "49748EFB8C203D38E859D6E46AFC0793"
     },
-    "t": 62.22,
+    "t": 59.38,
     "bytes": 147
    },
    {
@@ -661,7 +661,7 @@
      "expression": "\n        (() => {\n            const el = document.querySelec…       })()\n        ",
      "returnByValue": true
     },
-    "t": 104.4,
+    "t": 104.45,
     "bytes": 500
    },
    {
@@ -678,7 +678,7 @@
       }
      }
     },
-    "t": 105.06,
+    "t": 105.11,
     "bytes": 167,
     "method": "Runtime.evaluate"
    },
@@ -690,7 +690,7 @@
      "expression": "\n        (() => {\n            const el = document.querySelec…       })()\n        ",
      "returnByValue": true
     },
-    "t": 105.1,
+    "t": 105.18,
     "bytes": 500
    },
    {
@@ -707,7 +707,7 @@
       }
      }
     },
-    "t": 105.24,
+    "t": 105.36,
     "bytes": 168,
     "method": "Runtime.evaluate"
    },
@@ -726,21 +726,21 @@
       "scale": 1.0
      }
     },
-    "t": 105.28,
+    "t": 105.4,
     "bytes": 234
    },
    {
     "dir": "event",
     "method": "Page.frameResized",
     "params": {},
-    "t": 106.36,
+    "t": 106.54,
     "bytes": 95
    },
    {
     "dir": "event",
     "method": "Page.frameResized",
     "params": {},
-    "t": 106.43,
+    "t": 106.65,
     "bytes": 95
    },
    {
@@ -749,7 +749,7 @@
     "result": {
      "data": "<26.6 KB of base64 PNG>"
     },
-    "t": 137.27,
+    "t": 141.28,
     "bytes": 36336,
     "method": "Page.captureScreenshot"
    },
@@ -758,9 +758,9 @@
     "id": 12,
     "method": "Target.closeTarget",
     "params": {
-     "targetId": "91774A7B06FC6CE806B43762A0DC8A55"
+     "targetId": "49748EFB8C203D38E859D6E46AFC0793"
     },
-    "t": 137.73,
+    "t": 141.78,
     "bytes": 119
    },
    {
@@ -769,13 +769,13 @@
     "result": {
      "success": true
     },
-    "t": 137.83,
+    "t": 142.0,
     "bytes": 40,
     "method": "Target.closeTarget"
    }
   ],
-  "ms": 137.9,
-  "bytes": 42722,
+  "ms": 142.1,
+  "bytes": 42723,
   "commands": 11,
   "events": 16,
   "capture": {
@@ -788,65 +788,65 @@
   "runs": 12,
   "chrome": "Google Chrome",
   "renderer": {
-   "median": 149.9,
+   "median": 165.1,
    "times": [
-    146.1,
-    149.8,
-    153.3,
-    150.8,
-    148.8,
-    149.8,
-    149.5,
-    150.6,
-    150.3,
-    150.0,
-    151.0,
-    148.8
+    136.7,
+    113.1,
+    152.2,
+    149.4,
+    171.4,
+    164.5,
+    163.9,
+    166.1,
+    166.8,
+    166.5,
+    167.0,
+    165.7
    ],
-   "startup": 316.3
+   "startup": 304.0
   },
   "fresh": {
-   "median": 554.6,
+   "median": 561.4,
    "times": [
-    560.1,
-    567.8,
-    549.9,
-    555.3,
-    557.9,
-    608.2,
-    574.1,
+    564.7,
+    552.9,
+    563.0,
+    553.5,
+    562.5,
+    640.6,
+    541.3,
     553.8,
-    546.7,
-    549.9,
-    550.3,
-    521.2
+    553.2,
+    560.2,
+    567.8,
+    665.6
    ]
   },
   "chrome_cli": {
-   "median": 448.9,
+   "median": 464.8,
    "times": [
-    444.4,
-    449.3,
-    431.7,
-    433.0,
-    428.6,
-    448.6,
-    460.4,
-    468.4,
-    457.4,
-    420.9,
-    459.2,
-    474.8
+    499.3,
+    469.6,
+    454.7,
+    464.0,
+    465.5,
+    467.7,
+    543.3,
+    508.4,
+    454.3,
+    435.1,
+    441.8,
+    452.6
    ]
   }
  },
  "cli": {
-  "doctor": "nokap doctor\n========================================\nnokap version: 0.1.1.dev47+g0273091da\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\n1. Finding Chrome... OK (0ms)\n   Path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\n   Type: full browser\n2. Launching headless Chrome... OK (300ms)\n   Transport: pipe\n3. Test capture (HTML → PNG)... OK (227ms, 8.6 KB)\n4. Test capture (HTML → element PDF)... OK (531ms, 7.2 KB)\n\nAll checks passed.\n",
+  "doctor": "nokap doctor\n========================================\nnokap version: 0.1.1.dev47+g0273091da\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\n1. Finding Chrome... OK (0ms)\n   Path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\n   Type: full browser\n2. Launching headless Chrome... OK (306ms)\n   Transport: pipe\n3. Test capture (HTML → PNG)... OK (241ms, 8.6 KB)\n4. Test capture (HTML → element PDF)... OK (528ms, 7.2 KB)\n\nAll checks passed.\n",
   "info": "nokap version: 0.1.1.dev47+g0273091da\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\nBrowser found: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\nBrowser type: full browser\nBrowser version: Google Chrome 158.0.8127.108\n",
   "batch": "  [1/4] report.html → out/kpis.png ... OK\n  [2/4] report.html → out/chart.webp ... OK\n  [3/4] report.html → out/cars.pdf ... OK\n  [4/4] (html string) → out/hello.png ... OK\n\nDone: 4/4 succeeded.\n",
-  "batch_ms": 1986,
+  "batch_ms": 2021,
   "webshot": "chart.png\n",
-  "webshot_ms": 903,
+  "webshot_ms": 940,
   "manifest": [
    {
     "url": "report.html",
@@ -947,6 +947,6 @@
    }
   }
  },
- "tests": 215,
- "made": "2026-12-10"
+ "tests": 220,
+ "made": "2026-12-11"
 }
