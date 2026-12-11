@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import json
 from pathlib import Path
 from typing import Any
 
@@ -166,25 +167,19 @@ def capture_element_pdf(
     if selector is not None:
         if isinstance(selector, str):
             clip = session.get_element_bounds(selector)
-            sel_str = selector
+            selectors = [selector]
         else:
             clip = session.get_elements_union_bounds(selector)
-            sel_str = ", ".join(selector)
+            selectors = selector
     else:
         assert cliprect is not None
         clip = ClipRect(
             x=cliprect[0], y=cliprect[1], width=cliprect[2], height=cliprect[3]
         )
-        sel_str = None
+        selectors = None
 
-    # Apply expand padding and track offsets for positioning
-    offset_left = 0
-    offset_top = 0
     if expand:
-        exp = Expand.from_value(expand)
-        offset_left = exp.left
-        offset_top = exp.top
-        clip = _apply_expand(clip, exp)
+        clip = _apply_expand(clip, Expand.from_value(expand))
 
     # Calculate paper dimensions in inches
     paper_width = clip.width / _CSS_PX_PER_INCH
@@ -195,29 +190,57 @@ def capture_element_pdf(
     paper_height = max(paper_height, 0.1)
 
     # Inject print-isolation CSS via JavaScript
-    # Strategy: hide everything, then show only the target element repositioned
-    # within the page, offset by expand so whitespace is even on all sides.
-    if sel_str is not None:
-        # Use the selector to isolate the element for @media print
+    # Strategy: hide everything, then show only the target elements, each pinned
+    # to its on-screen box relative to the clip. Pinning the size as well as the
+    # position stops a fixed element from shrinking to fit its content.
+    if selectors is not None:
+        # A string selector means its first match (as for screenshots); a list
+        # means every visible match of every selector (as for the union bounds)
+        first_only = "true" if isinstance(selector, str) else "false"
         inject_js = f"""
         (() => {{
+            const selectors = {json.dumps(selectors)};
+            const targets = [];
+            for (const sel of selectors) {{
+                if ({first_only}) {{
+                    const el = document.querySelector(sel);
+                    if (el) targets.push(el);
+                    continue;
+                }}
+                for (const el of document.querySelectorAll(sel)) {{
+                    const rect = el.getBoundingClientRect();
+                    if (rect.width === 0 && rect.height === 0) continue;
+                    if (!targets.includes(el)) targets.push(el);
+                }}
+            }}
+            const rules = targets.map((el, i) => {{
+                const rect = el.getBoundingClientRect();
+                el.setAttribute('data-nokap-pdf', String(i));
+                return `[data-nokap-pdf="${{i}}"] {{
+                    position: fixed !important;
+                    left: ${{rect.x - {clip.x}}}px !important;
+                    top: ${{rect.y - {clip.y}}}px !important;
+                    width: ${{rect.width}}px !important;
+                    height: ${{rect.height}}px !important;
+                    box-sizing: border-box !important;
+                    margin: 0 !important;
+                }}`;
+            }});
             const style = document.createElement('style');
             style.id = '__nokap_element_pdf_style';
             style.textContent = `
                 @media print {{
+                    html, body {{
+                        overflow: hidden !important;
+                    }}
                     body * {{
                         visibility: hidden !important;
                     }}
-                    {sel_str},
-                    {sel_str} * {{
+                    [data-nokap-pdf],
+                    [data-nokap-pdf] * {{
                         visibility: visible !important;
                     }}
-                    {sel_str} {{
-                        position: fixed !important;
-                        left: {offset_left}px !important;
-                        top: {offset_top}px !important;
-                        margin: 0 !important;
-                    }}
+                    ${{rules.join('\\n')}}
                     @page {{
                         margin: 0;
                     }}
@@ -228,26 +251,28 @@ def capture_element_pdf(
         }})()
         """
     else:
-        # For cliprect-based capture, we hide everything and use a clipping
-        # approach: create an overlay element that shows only the target region
+        # For cliprect-based capture, pin the body at its on-screen width (not
+        # the paper's) and shift it so the region is at the origin. Fixing it
+        # keeps its overflow from counting, or Chrome would shrink the page.
         inject_js = f"""
         (() => {{
+            const width = document.body.getBoundingClientRect().width;
             const style = document.createElement('style');
             style.id = '__nokap_element_pdf_style';
             style.textContent = `
                 @media print {{
-                    html, body {{
-                        margin: 0 !important;
-                        padding: 0 !important;
+                    html {{
+                        overflow: hidden !important;
                     }}
                     body {{
-                        position: relative !important;
-                        transform: translate({-clip.x}px, {-clip.y}px) !important;
-                        overflow: hidden !important;
+                        position: fixed !important;
+                        left: {-clip.x}px !important;
+                        top: {-clip.y}px !important;
+                        width: ${{width}}px !important;
+                        box-sizing: border-box !important;
                     }}
                     @page {{
                         margin: 0;
-                        size: {clip.width}px {clip.height}px;
                     }}
                 }}
             `;
@@ -294,6 +319,9 @@ def capture_element_pdf(
         (() => {
             const el = document.getElementById('__nokap_element_pdf_style');
             if (el) el.remove();
+            for (const t of document.querySelectorAll('[data-nokap-pdf]')) {
+                t.removeAttribute('data-nokap-pdf');
+            }
         })()
         """
         try:
