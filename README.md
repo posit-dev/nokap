@@ -1,17 +1,36 @@
-<div align="center">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/posit-dev/nokap/main/assets/readme/hero.dark.svg">
+    <img src="https://raw.githubusercontent.com/posit-dev/nokap/main/assets/readme/hero.light.svg" width="100%" alt="The nokap logo, a battered ball cap with a red slash torn through it, cut in with a shower of sparks while capture frames lock onto selectors like #chart and #cars table around it. Below: 'Screenshots and PDFs of any web page, from Python. No cap.', the features webshot(), from_html(), selector=, zoom=, PNG · JPEG · WebP · PDF, CLI and MCP, and pip install nokap.">
+  </picture>
+</p>
 
-# nokap
+<p align="center">
+<a href="https://pypi.org/project/nokap/"><img src="https://img.shields.io/pypi/v/nokap?logo=python&logoColor=white&color=orange" alt="PyPI"></a>
+<a href="https://pypi.org/project/nokap/"><img src="https://img.shields.io/pypi/pyversions/nokap.svg" alt="Python versions"></a>
+<a href="https://pypistats.org/packages/nokap"><img src="https://img.shields.io/pypi/dm/nokap" alt="Downloads"></a>
+<a href="https://choosealicense.com/licenses/mit/"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"></a>
+<a href="https://github.com/posit-dev/nokap/actions/workflows/ci.yml"><img src="https://github.com/posit-dev/nokap/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+</p>
 
-_Screenshots and PDFs from web pages. Powered by headless Chrome._
+<p align="center">
+  <a href="https://posit-dev.github.io/nokap/"><strong>Documentation</strong></a> ·
+  <a href="https://posit-dev.github.io/nokap/user-guide/get-started.html">User Guide</a> ·
+  <a href="https://posit-dev.github.io/nokap/reference/">API Reference</a> ·
+  <a href="https://posit-dev.github.io/nokap/user-guide/cli.html">CLI</a> ·
+  <a href="https://posit-dev.github.io/nokap/user-guide/ai-agent-integration.html">MCP Server</a>
+</p>
 
-[![Python Versions](https://img.shields.io/pypi/pyversions/nokap.svg)](https://pypi.org/project/nokap/)
-[![PyPI](https://img.shields.io/pypi/v/nokap?logo=python&logoColor=white&color=orange)](https://pypi.org/project/nokap/)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://choosealicense.com/licenses/mit/)
-[![CI](https://github.com/posit-dev/nokap/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/posit-dev/nokap/actions/workflows/ci.yml)
+**nokap** takes screenshots and PDFs of web pages (or of local HTML, or an HTML string) with the headless Chrome you already have. It talks to Chrome directly over the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/), so there's no Selenium, no Playwright and no driver binary to keep in step with your browser. Its only runtime dependencies are `websockets` and `click`.
 
-</div>
+Point it at a page and you get the page. Give it a CSS selector and you get just that element, cropped to its box, at any zoom, or as a tight-fit vector PDF. It's what [Great Tables](https://github.com/posit-dev/great-tables)' `GT.gtsave()` uses to turn a table into an image or a PDF.
 
-**nokap** captures screenshots and PDFs from web pages (or local HTML) using headless Chrome via the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/). It doesn't need Selenium or Playwright. Its only runtime dependencies are `websockets` and `click`.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/posit-dev/nokap/main/assets/readme/capture.dark.svg">
+    <img src="https://raw.githubusercontent.com/posit-dev/nokap/main/assets/readme/capture.light.svg" width="100%" alt="A browser window showing a report page with KPI cards, a line chart and a table of cars. A red capture frame locks onto each in turn as its selector lights up (.kpis, then #chart, then #cars table), the rest of the page dims, and the element alone appears on a transparent stage as kpis.png, chart.png or cars.png with its real size at zoom=2 (for #chart, 1,840 × 625 px, 62.7 KB, 115 ms), above the nokap.webshot() call that took it.">
+  </picture>
+</p>
 
 ## Installation
 
@@ -35,15 +54,31 @@ import nokap
 # Screenshot a URL
 nokap.webshot("https://example.com", "example.png")
 
-# Save as PDF
+# Save as PDF (the extension decides the format)
 nokap.webshot("https://example.com", "example.pdf")
 
-# Screenshot with a CSS selector (captures just that element)
-nokap.webshot("https://example.com", "header.png", selector="h1")
+# Just one element, at twice the pixels, with a little room around it
+nokap.webshot("report.html", "chart.png", selector="#chart", zoom=2, expand=8)
 
 # From an HTML string (great for table libraries)
 nokap.from_html("<h1>Hello, world!</h1>", "hello.png")
+
+# A batch of captures from one browser, kept warm
+with nokap.Renderer() as renderer:
+    for page in ["q1.html", "q2.html", "q3.html"]:
+        renderer.webshot(page, page.replace(".html", ".png"), selector="table")
 ```
+
+The same captures work from the shell, with no Python to write:
+
+```bash
+nokap webshot https://example.com hero.png -s "h1" -z 2
+nokap webshot report.html report.pdf --landscape --print-background
+nokap batch manifest.json -o shots/
+nokap doctor
+```
+
+And an AI agent can take them itself: `pip install nokap[mcp]` adds an [MCP server](https://posit-dev.github.io/nokap/user-guide/ai-agent-integration.html) with `screenshot_url`, `screenshot_html`, `generate_pdf` and `doctor` tools.
 
 ## API
 
@@ -58,13 +93,17 @@ nokap.webshot(
     *,
     vwidth=992,         # Viewport width (px)
     vheight=744,        # Viewport height (px)
-    selector=None,      # CSS selector to capture
+    selector=None,      # CSS selector (or a list of them) to capture
     cliprect=None,      # Clip rectangle (x, y, width, height)
     expand=0,           # Padding around selector (px)
     delay=0.2,          # Wait after page load (seconds)
     zoom=1,             # Scale factor (2 = retina)
     useragent=None,     # Custom User-Agent string
     renderer=None,      # Use an existing Renderer
+    page_size="letter", # PDF only: paper size
+    margins=0.5,        # PDF only: margins (inches)
+    landscape=False,    # PDF only: orientation
+    print_background=False,  # PDF only: print CSS backgrounds
 )
 ```
 
@@ -96,6 +135,13 @@ with nokap.Renderer(extra_args=["--lang=de"]) as renderer:
 
 The constructor is `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None)`. Its `webshot()` and `from_html()` methods accept the same capture options as the module functions. `renderer.browser` exposes the underlying `Chrome`, including its `pid` and `transport`.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/posit-dev/nokap/main/assets/readme/race.dark.svg">
+    <img src="https://raw.githubusercontent.com/posit-dev/nokap/main/assets/readme/race.light.svg" width="100%" alt="A race of twelve captures of the same page, in real time. A warm nokap.Renderer() starts Chrome once (316 ms) and then takes each shot in about 150 ms, finishing in 2.1 s; nokap.webshot() with a fresh browser for each takes 6.7 s (555 ms each); and chrome --screenshot takes 5.4 s (449 ms each).">
+  </picture>
+</p>
+
 Reuse one renderer for a batch. Use separate instances for independent tasks or browser settings. Each browser gets its own temporary profile by default. Passing `renderer=` to a module function borrows the instance; the caller remains responsible for closing it.
 
 Leaving the `with` block closes the browser and connection. You can also call `renderer.close()` explicitly; repeated calls are safe. Closing is final: captures on a closed renderer or one whose browser has exited raise an error. Construct a new renderer to continue.
@@ -123,6 +169,13 @@ nokap.install_chrome(
 ## How It Works
 
 nokap communicates directly with Chrome over the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/), using pipes by default on macOS and Linux and WebSockets on Windows. No browser driver binaries, no heavyweight automation frameworks.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/posit-dev/nokap/main/assets/readme/pipe.dark.svg">
+    <img src="https://raw.githubusercontent.com/posit-dev/nokap/main/assets/readme/pipe.light.svg" width="100%" alt="One webshot(selector='#chart') on a warm renderer, played back 25 times slower. Messages cross between nokap and Chrome on two pipes, commands on fd 3 and replies and events on fd 4, each as long as it is big, while a log fills in: Target.createTarget, Target.attachedToTarget, Emulation.setDeviceMetricsOverride, Page.navigate, Page.frameNavigated, Page.loadEventFired, Runtime.evaluate and its reply, Page.captureScreenshot and its 36,336-byte reply, and Target.closeTarget. The chart arrives as chart.png (920 × 313 px, 27.2 KB). In all: 138 ms, 11 commands, 16 events, 42.7 KB over the pipe.">
+  </picture>
+</p>
 
 The architecture:
 
@@ -173,7 +226,7 @@ NOKAP_TRANSPORT=websocket python render.py
 
 In pipe mode, nokap starts Chrome with `--remote-debugging-pipe`. CDP commands and responses use inherited file descriptors, so nokap does not open a listening TCP port or connect to one. This also applies to libraries that call nokap, including Great Tables' `GT.gtsave()`. Both transports use a separate temporary profile for each browser unless `--user-data-dir` is supplied explicitly.
 
-The sandbox must still allow the selected browser to start and write temporary files. For MCP Console on macOS, install `chrome-headless-shell` with `nokap install-chrome` outside the sandbox. nokap uses pipes automatically and selects `--single-process` if the required macOS user-directory lookups fail with an I/O error. It also retries with `--single-process` when Chrome reports a Mach service registration denial. See the [MCP Console example](user_guide/23-ai-agent-integration.qmd#mcp-console) for returning a Great Tables table as an MCP image without changing sandbox permissions.
+The sandbox must still allow the selected browser to start and write temporary files. For MCP Console on macOS, install `chrome-headless-shell` with `nokap install-chrome` outside the sandbox. nokap uses pipes automatically and selects `--single-process` if the required macOS user-directory lookups fail with an I/O error. It also retries with `--single-process` when Chrome reports a Mach service registration denial. See the [MCP Console example](https://posit-dev.github.io/nokap/user-guide/ai-agent-integration.html#mcp-console) for returning a Great Tables table as an MCP image without changing sandbox permissions.
 
 Configuration is read once when a renderer is constructed. Later environment changes do not reconfigure that instance. Construct another renderer for different settings, or call `nokap.close()` to reset the shared default. For `Renderer` and `Chrome`, explicit `transport=` overrides `NOKAP_TRANSPORT`; `extra_args=` are appended after `NOKAP_CHROME_ARGS`.
 
