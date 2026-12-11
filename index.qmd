@@ -1,65 +1,555 @@
-# nokap
+---
+title: ""
+---
 
-**nokap** captures screenshots and PDFs from web pages (or local HTML) using headless Chrome via the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/). It doesn't need Selenium or Playwright. Its only runtime dependencies are `websockets` and `click`.
-
-## Install and Go
-
-Get **nokap** from PyPI and start capturing screenshots immediately:
-
-```bash
-pip install nokap
+```{=html}
+<!-- The showcase's style and scripts (here, as great-docs keeps only the title of this file's
+     front matter) -->
+<link rel="stylesheet" href="assets/homepage/homepage.css">
+<noscript><style>.gd-homepage .gd-hero-logo { opacity: 1 !important; animation: none !important; }</style></noscript>
+<script src="assets/homepage/backdrop.js" defer></script>
+<script src="assets/homepage/homepage.js" defer></script>
 ```
 
-nokap finds the Chrome or Chromium already on your system. If there isn't one, or you're working inside a sandbox where full Chrome can't start, run `nokap install-chrome` to download Chrome's standalone headless build (see [Installation](user_guide/01-installation.qmd)).
+nokap turns web pages into pictures and PDFs. Give it a URL, a local file or a string of HTML and it
+drives the Chrome you already have, over the Chrome DevTools Protocol, to write a PNG, JPEG, WebP or
+PDF. Name a CSS selector and you get just that element, at any zoom, with room to spare around it.
+There's no Selenium, no Playwright and no Node: just two small dependencies, a browser and a pipe
+between them.
 
-Then in Python:
+```{python}
+#| echo: false
+#| output: false
+import html
+import json
+import re
+from pathlib import Path
 
-```python
-import nokap
+from IPython.display import HTML
 
-# Screenshot a URL
-nokap.webshot("https://example.com", "example.png")
+# Everything shown here was made by nokap, ahead of time, by scripts/homepage_captures.py and
+# scripts/brand.py (the docs build doesn't run Chrome); this only reads what they wrote
+ASSETS = next(p for p in (Path("assets"), Path("../assets")) if (p / "homepage").is_dir())
+CAPS = ASSETS / "homepage" / "captures"
+D = json.loads((CAPS / "data.json").read_text())
+URL = "assets/homepage/captures/"
+esc = html.escape
 
-# From HTML string (useful for table libraries)
-html = "<h1>Hello, world!</h1>"
-nokap.from_html(html, "hello.png")
+
+def _data(data, cls):
+    # (JSON in a script tag, with any `</` escaped so it can't close the tag)
+    payload = json.dumps(data).replace("</", "<\\/")
+    return f'<script type="application/json" class="{cls}">{payload}</script>'
+
+
+def _kb(n):
+    return f"{n / 1024:.1f} KB"
+
+
+def _n(v):
+    return f"{v:,.0f}" if abs(v - round(v)) < 0.05 else f"{v:,.1f}"
+
+
+_TOKENS = re.compile(
+    r"(?P<c>#[^\n]*)|(?P<s>\"[^\"]*\"|'[^']*')|(?P<k>\b(?:import|from|with|as|for|in|None|True|False)\b)"
+    r"|(?P<a>\b\w+(?==[^=]))|(?P<f>\b\w+(?=\())|(?P<n>\b\d[\d_.]*\b)"
+)
+
+
+def _py(src):
+    # A line or two of Python, colored (the same way as homepage.js colors the lab's code)
+    out, at = [], 0
+    for m in _TOKENS.finditer(src):
+        out.append(esc(src[at : m.start()]))
+        out.append(f'<span class="nk-t-{m.lastgroup}">{esc(m.group())}</span>')
+        at = m.end()
+    out.append(esc(src[at:]))
+    return '<pre class="nk-code"><code>' + "".join(out) + "</code></pre>"
+
+
+def _bar(name, note=""):
+    note = f'<span class="nk-bar-note">{note}</span>' if note else ""
+    return (
+        '<div class="nk-bar"><span class="nk-lights" aria-hidden="true"><i></i><i></i><i></i></span>'
+        f'<span class="nk-file">{name}</span>{note}</div>'
+    )
+
+
+BENCH = D["bench"]
+WARM = BENCH["renderer"]["median"]
 ```
 
-Or from the command line:
-
-```bash
-nokap webshot https://example.com screenshot.png
-nokap from-html report.html report.png --selector "table" --zoom 2
+```{python}
+#| echo: false
+# The live logo: the animated lockup and the geometry of its gash, for homepage.js
+HTML(
+    _data(
+        {
+            "svg": (ASSETS / "logo" / "nokap-logo-animated.svg").read_text(),
+            "geometry": json.loads((ASSETS / "logo" / "geometry.json").read_text()),
+        },
+        "nk-logo-data",
+    )
+)
 ```
 
-## Why nokap?
+::: {.nk-cta}
+[Get started](user-guide/quick-start.html){.nk-btn .nk-btn-primary}
+[Read the User Guide](user-guide/get-started.html){.nk-btn}
+[Browse the reference](reference/index.html){.nk-btn}
 
-|  |  |
-|---|---|
-| **Zero heavyweight deps** | No Selenium, no Playwright: just `websockets`, `click`, and Chrome |
-| **Screenshots** | PNG, JPEG, WebP via CDP `Page.captureScreenshot` |
-| **PDF generation** | Configurable page size, margins, orientation |
-| **CSS selectors** | Capture specific elements or unions of multiple selectors |
-| **Retina quality** | Zoom/scale for 2× or 3× resolution images |
-| **CLI included** | `nokap webshot` and `nokap from-html` commands |
-| **Jupyter safe** | Works in notebooks without event loop conflicts |
-| **Sandbox friendly** | Runs in macOS agent sandboxes with `chrome-headless-shell` |
+```{=html}
+<button type="button" class="nk-install" data-copy="pip install nokap" aria-label="Copy the install command">
+  <code><span class="nk-prompt">$</span> pip install nokap</code>
+  <i class="bi bi-clipboard" aria-hidden="true"></i>
+</button>
+```
+:::
 
-: {tbl-colwidths="[30, 70]"}
+```{python}
+#| echo: false
+_stats = [
+    ("4", {"data-count": 4}, "output formats"),
+    ("2", {"data-count": 2}, "runtime dependencies"),
+    ("0", {"data-count": 0, "data-from": 9222}, "ports opened"),
+    (f"~{WARM:.0f} ms", {"data-count": round(WARM), "data-prefix": "~", "data-suffix": " ms"}, "a capture, browser warm"),
+    (f"{D['tests']}", {"data-count": D["tests"]}, "tests"),
+]
+HTML(
+    '<div class="nk-stats" role="list">'
+    + "".join(
+        f'<div class="nk-stat" role="listitem"><span class="nk-stat-num" '
+        + " ".join(f'{k}="{v}"' for k, v in attrs.items())
+        + f'>{shown}</span><span class="nk-stat-label">{label}</span></div>'
+        for shown, attrs, label in _stats
+    )
+    + "</div>"
+)
+```
 
-## Configuration
+## Point at it, get exactly that {.nk-heading data-eyebrow="Capture"}
 
-| Environment Variable | Purpose |
-|---------------------|---------|
-| `CHROME_PATH` | Override Chrome binary location |
-| `NOKAP_CHROME_ARGS` | Extra Chrome command-line flags for every launch |
-| `NOKAP_CACHE_DIR` | Where `nokap install-chrome` stores browsers |
+Every capture starts as a page in headless Chrome. From there, `selector=` picks what to keep (an
+element, or a list of them to take together), `expand=` leaves a margin around it and `zoom=`
+multiplies the pixels. Try them on the demo report below: the box is what nokap measured, and the
+picture beside it is the file nokap wrote.
 
-## Requirements
+```{python}
+#| echo: false
+_page = D["page"]
+_sels = list(D["boxes"])
+_lab = {
+    "page": _page,
+    "image": URL + D["page_shot"]["file"],
+    "boxes": D["boxes"],
+    "lab": {k: {**v, "file": URL + v["file"]} for k, v in D["lab"].items()},
+}
 
-- Python ≥ 3.10
-- Chrome or Chromium installed on the system, or `chrome-headless-shell` installed with `nokap install-chrome`
 
-## License
+def _sel_label(sel):
+    parts = [p.strip() for p in sel.split(",")]
+    return "[" + ", ".join(f'"{p}"' for p in parts) + "]" if len(parts) > 1 else f'"{sel}"'
 
-MIT
+
+def _chips(name, values, labels, current):
+    return (
+        f'<div class="nk-group" role="group" aria-label="{name}"><span class="nk-group-label">{name}=</span>'
+        + "".join(
+            f'<button type="button" class="nk-chip" data-{name}="{esc(str(v))}" aria-pressed="{str(v == current).lower()}">'
+            f"<code>{esc(label)}</code></button>"
+            for v, label in zip(values, labels)
+        )
+        + "</div>"
+    )
+
+
+_s0, _e0, _z0 = _sels[0], 0, 2
+_x, _y, _w, _h = D["boxes"][_s0]
+_out0 = D["lab"][f"{_s0}|{_e0}"]
+_size0 = _out0["sizes"][str(_z0)]
+HTML(
+    '<div class="nk-lab">'
+    + _bar("report.html", f"viewport {D['viewport'][0]} × {D['viewport'][1]} · page {_page[0]} × {_page[1]}")
+    + '<div class="nk-lab-controls">'
+    + _chips("selector", _sels, [_sel_label(s) for s in _sels], _s0)
+    + _chips("expand", [0, 16], ["0", "16"], _e0)
+    + _chips("zoom", [1, 2, 3], ["1", "2", "3"], _z0)
+    + "</div>"
+    + '<div class="nk-lab-body">'
+    + '<div class="nk-lab-page">'
+    + f'<img src="{_lab["image"]}" alt="The demo report: three KPI cards, a chart and a table" width="{_page[0]}" height="{_page[1]}">'
+    + f'<div class="nk-lab-box" style="left:{_x / _page[0] * 100:.3f}%;top:{_y / _page[1] * 100:.3f}%;'
+    + f'width:{_w / _page[0] * 100:.3f}%;height:{_h / _page[1] * 100:.3f}%">'
+    + '<i></i><i></i><i></i><i></i>'
+    + f'<span class="nk-lab-tag">{esc(_sel_label(_s0))}</span></div>'
+    + "</div>"
+    + '<div class="nk-lab-out">'
+    + f'<div class="nk-lab-shot"><img src="{URL + _out0["file"]}" alt="What nokap captured" width="{_size0["w"]}" height="{_size0["h"]}"></div>'
+    + '<div class="nk-lab-foot"><div class="nk-lab-px" aria-hidden="true"></div>'
+    + '<dl class="nk-lab-meta">'
+    + f'<div><dt>pixels</dt><dd data-k="px">{_size0["w"]:,} × {_size0["h"]:,}</dd></div>'
+    + f'<div><dt>file</dt><dd data-k="kb">{_kb(_size0["bytes"])}</dd></div>'
+    + f'<div><dt>took</dt><dd data-k="ms">{_size0["ms"]:.0f} ms</dd></div>'
+    + "</dl></div></div></div>"
+    + _py(f'nokap.webshot("report.html", "kpis.png", selector={_sel_label(_s0)}, zoom={_z0})')
+    + _data(_lab, "nk-lab-data")
+    + "</div>"
+)
+```
+
+[Screenshots →](user-guide/screenshots.html){.nk-more}
+[Selectors and clipping →](user-guide/selectors-and-clipping.html){.nk-more}
+
+## Sharp at any zoom {.nk-heading data-eyebrow="Zoom"}
+
+`zoom=3` doesn't stretch a small picture. Chrome lays the page out just as before and paints it with
+three device pixels to every CSS pixel, so text and lines stay crisp on a retina screen, on a slide
+or in print. Drag across this patch of the demo's Active users card, captured by `cliprect=` at
+`zoom=1` and at `zoom=3`.
+
+```{python}
+#| echo: false
+_lp = D["loupe"]
+_cx, _cy, _cw, _ch = _lp["clip"]
+_z1, _z3 = _lp["z1"], _lp["z3"]
+HTML(
+    f'<div class="nk-loupe" style="--ratio:{_cw}/{_ch}">'
+    '<div class="nk-loupe-view" style="--split:50%">'
+    f'<img class="nk-loupe-a" src="{URL}loupe-z1.png" alt="The patch at zoom=1" width="{_z1["w"]}" height="{_z1["h"]}">'
+    f'<img class="nk-loupe-b" src="{URL}loupe-z3.png" alt="The patch at zoom=3" width="{_z3["w"]}" height="{_z3["h"]}">'
+    '<span class="nk-loupe-handle" aria-hidden="true"><i></i></span>'
+    '<input class="nk-loupe-range" type="range" min="0" max="100" value="50" step="0.1" aria-label="Compare zoom=1 (left) with zoom=3 (right)">'
+    f'<span class="nk-loupe-label nk-loupe-l"><b>zoom=1</b> {_z1["w"]} × {_z1["h"]} px · {_kb(_z1["bytes"])}</span>'
+    f'<span class="nk-loupe-label nk-loupe-r"><b>zoom=3</b> {_z3["w"]} × {_z3["h"]} px · {_kb(_z3["bytes"])}</span>'
+    "</div>"
+    + _py(f"nokap.webshot(\"report.html\", \"patch.png\", cliprect=({_cx}, {_cy}, {_cw}, {_ch}), zoom=3)")
+    + "</div>"
+)
+```
+
+## PDFs cut to fit {.nk-heading data-eyebrow="PDF"}
+
+A PDF of the whole page comes on the paper you ask for: letter, A4 or another size, with margins,
+in landscape if you like. Give it a selector, though, and the paper is cut to fit the element
+instead, with its text still text: selectable, searchable and sharp at every size. Great Tables saves
+through nokap, so `GT.gtsave("table.pdf")` makes the same kind of PDF.
+
+```{python}
+#| echo: false
+_pp, _pe = D["pdf"]["page"], D["pdf"]["element"]
+_gt = D["gt"]
+PT = 0.55  # (CSS pixels to a point, for both papers, so they're to scale)
+
+
+def _paper_info(p, code, label):
+    w, h = p["size"]
+    return (
+        f'<div class="nk-pdf-info{" nk-dim" if label == "page" else ""}" data-for="{label}">'
+        f'<div class="nk-pdf-name"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>'
+        f'<a href="{URL + p["file"]}">{p["file"]}</a></div>'
+        f'<dl class="nk-pdf-meta"><div><dt>paper</dt><dd>{_n(w)} × {_n(h)} pt</dd></div>'
+        f'<div><dt>inches</dt><dd>{w / 72:.2f} × {h / 72:.2f}</dd></div>'
+        f'<div><dt>pages</dt><dd>{p["pages"]}</dd></div><div><dt>file</dt><dd>{_kb(p["bytes"])}</dd></div></dl>'
+        + _py(code)
+        + "</div>"
+    )
+
+
+HTML(
+    f'<div class="nk-pdf" data-scale="{PT}" data-page="{_pp["size"][0]},{_pp["size"][1]}" data-element="{_pe["size"][0]},{_pe["size"][1]}">'
+    '<div class="nk-pdf-toggle" role="group" aria-label="Which PDF">'
+    '<button type="button" class="nk-chip" data-show="page" aria-pressed="false"><code>whole page</code></button>'
+    f'<button type="button" class="nk-chip" data-show="element" aria-pressed="true"><code>selector="{esc(_pe["selector"])}"</code></button>'
+    "</div>"
+    '<div class="nk-pdf-body">'
+    f'<div class="nk-pdf-stage" style="--nk-letter-h:{_pp["size"][1] * PT:.1f}px">'
+    f'<div class="nk-paper" data-show="element" style="--pw:{_pe["size"][0] * PT:.1f}px;--ph:{_pe["size"][1] * PT:.1f}px">'
+    f'<img class="nk-paper-page" src="{URL + _pp["thumb"]}" alt="report.pdf, the whole page on letter paper">'
+    f'<img class="nk-paper-el" src="{URL + _pe["thumb"]}" alt="cars.pdf, the table on paper cut to fit">'
+    f'<span class="nk-paper-w">{_n(_pe["size"][0])} pt</span><span class="nk-paper-h">{_n(_pe["size"][1])} pt</span>'
+    "</div></div>"
+    '<div class="nk-pdf-side">'
+    + _paper_info(_pp, 'nokap.webshot("report.html", "report.pdf", print_background=True)', "page")
+    + _paper_info(_pe, f'nokap.webshot("report.html", "cars.pdf", selector="{_pe["selector"]}")', "element")
+    + "</div></div>"
+    + _py(
+        f'GT(cars).gtsave("cars.png")  # {_gt["png"]["w"]:,} × {_gt["png"]["h"]} px, in {_gt["png"]["ms"] / 1000:.1f} s\n'
+        f'GT(cars).gtsave("cars.pdf")  # {_n(_gt["pdf"]["size"][0])} × {_n(_gt["pdf"]["size"][1])} pt, cut to the table'
+    )
+    + "</div>"
+)
+```
+
+[PDF generation →](user-guide/pdf-generation.html){.nk-more}
+
+## Wide tables, every column {.nk-heading data-eyebrow="Fit"}
+
+A table wider than the viewport gets cut off at its edge. So when the element you select fills the
+viewport's width, nokap widens the viewport and measures again, and if the element really is wider
+than the window, it captures the whole thing.
+
+```{python}
+#| echo: false
+_wd = D["wide"]
+_vw = D["viewport"][0]
+_tw = _wd["png"]["w"]
+_pw = _wd["page"]["w"] / 2
+HTML(
+    f'<div class="nk-wide" style="--edge:{_vw / _tw * 100:.3f}%">'
+    '<figure class="nk-wide-row nk-wide-cut">'
+    f'<div class="nk-wide-img" style="width:{_pw / _tw * 100:.3f}%"><img src="{URL}wide-page.webp" alt="The page as a plain screenshot sees it, cut off at the window" width="{_wd["page"]["w"]}" height="{_wd["page"]["h"]}"></div>'
+    f'<figcaption><b>A screenshot of the window</b> {_vw} px wide: three columns are past the edge</figcaption>'
+    "</figure>"
+    '<figure class="nk-wide-row nk-wide-whole">'
+    f'<div class="nk-wide-img" style="width:100%"><img src="{URL}wide-table.webp" alt="The table as nokap captures it, all fifteen columns" width="{_wd["table"]["w"]}" height="{_wd["table"]["h"]}"></div>'
+    f'<figcaption><b><code>selector="#wide table"</code></b> {_tw:,} px wide: all fifteen columns, {_tw - _vw} px past the edge</figcaption>'
+    "</figure>"
+    f'<div class="nk-wide-edge" aria-hidden="true"><span>{_vw} px</span></div>'
+    "</div>"
+)
+```
+
+## Warm in 150 milliseconds {.nk-heading data-eyebrow="Speed"}
+
+Starting Chrome is the slow part, so nokap starts it once and keeps it: the first capture pays for
+the launch, and each one after that opens a new tab in a browser that's already up. Here are twelve
+screenshots of the demo page taken three ways, in real time: with one `nokap.Renderer()`, with a new
+browser for each, and with Chrome's own `--headless --screenshot`.
+
+```{python}
+#| echo: false
+_lanes = [
+    ("nokap.Renderer()", "one browser, reused", BENCH["renderer"]["times"], BENCH["renderer"]["startup"], True),
+    ("nokap, cold", "a new browser each time", BENCH["fresh"]["times"], 0, False),
+    ("chrome --screenshot", "Chrome's own flag", BENCH["chrome_cli"]["times"], 0, False),
+]
+_totals = [start + sum(times) for _, _, times, start, _ in _lanes]
+_slowest = max(_totals)
+HTML(
+    f'<div class="nk-race" data-max="{_slowest:.1f}">'
+    '<div class="nk-race-head"><span class="nk-race-clock" aria-hidden="true">0.00 s</span>'
+    '<button type="button" class="nk-race-replay"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Race again</button></div>'
+    + "".join(
+        f'<div class="nk-lane{" nk-lane-us" if us else ""}" data-start="{start}" data-times="{",".join(map(str, times))}">'
+        f'<span class="nk-lane-name"><code>{esc(name)}</code><small>{esc(note)}</small></span>'
+        f'<span class="nk-lane-track" style="--p:{total / _slowest:.4f}">'
+        + (f'<i class="nk-lane-boot" style="--w:{start / total:.4f}"></i>' if start else "")
+        + "".join(f'<b style="--at:{(start + sum(times[: i + 1])) / total:.4f}"></b>' for i in range(len(times)))
+        + '<i class="nk-lane-fill"></i></span>'
+        f'<span class="nk-lane-time"><b>{total / 1000:.2f} s</b><small>{len(times)} × {sorted(times)[len(times) // 2]:.0f} ms</small></span>'
+        "</div>"
+        for (name, note, times, start, us), total in zip(_lanes, _totals)
+    )
+    + f'<p class="nk-race-note">The {BENCH["runs"]} screenshots of the demo page at 992 × 744, one after another, on {esc(D["chrome"].replace("/", " "))} '
+    f'(the median of each is shown). The reused browser\'s first {BENCH["renderer"]["startup"]:.0f} ms is its launch, in the darker stretch; '
+    f"the cold runs pay for one every time.</p>"
+    "</div>"
+)
+```
+
+[Performance tips →](user-guide/performance-tips.html){.nk-more}
+
+## No port, just a pipe {.nk-heading data-eyebrow="Transport"}
+
+On macOS and Linux, nokap talks to Chrome over `--remote-debugging-pipe`: a pair of file descriptors
+handed to the browser as it starts, carrying JSON messages separated by NUL bytes. There's no port to
+choose, open or collide with, and nothing else on the machine can connect to it. This is every
+message one capture sent and received, played back 25 times slower than it happened.
+
+```{python}
+#| echo: false
+_pipe = D["pipe"]
+_cap = _pipe["capture"]
+
+
+def _body(m):
+    # The message's params or result, on one line (the JavaScript nokap evaluates, squeezed)
+    body = m.get("params", m.get("result"))
+    text = json.dumps(body, separators=(",", ":"), ensure_ascii=False) if body else "{}"
+    text = re.sub(r"(\\n|\s)+", " ", text)
+    return text if len(text) <= 96 else text[:95] + "…"
+HTML(
+    '<div class="nk-pipe">'
+    + _bar("nokap ⇄ chrome", f'{_pipe["commands"]} commands · {_pipe["events"]} events · {_kb(_pipe["bytes"])} · {_pipe["ms"]:.0f} ms')
+    + '<div class="nk-pipe-wire" aria-hidden="true">'
+    '<span class="nk-pipe-end nk-pipe-py"><b>nokap</b><small>Python</small></span>'
+    '<span class="nk-pipe-lanes"><span class="nk-pipe-lane nk-pipe-out"><em>fd 3 · commands →</em></span>'
+    '<span class="nk-pipe-lane nk-pipe-in"><em>← replies and events · fd 4</em></span></span>'
+    '<span class="nk-pipe-end nk-pipe-chrome"><b>Chrome</b><small>headless</small></span>'
+    "</div>"
+    '<div class="nk-pipe-body">'
+    '<ol class="nk-pipe-log" aria-label="The CDP messages of one capture">'
+    + "".join(
+        f'<li class="nk-msg nk-msg-{m["dir"]}" data-t="{m["t"]}" data-bytes="{m["bytes"]}">'
+        f'<span class="nk-msg-t">{m["t"]:.1f}</span>'
+        f'<span class="nk-msg-dir">{ {"out": "→", "in": "←", "event": "•"}[m["dir"]] }</span>'
+        f'<span class="nk-msg-id">{m.get("id", "")}</span>'
+        f'<span class="nk-msg-method">{esc(m["method"])}</span>'
+        f'<span class="nk-msg-bytes">{m["bytes"]:,} B</span>'
+        f'<span class="nk-msg-body">{esc(_body(m))}</span>'
+        "</li>"
+        for m in _pipe["messages"]
+    )
+    + "</ol>"
+    '<div class="nk-pipe-result">'
+    f'<img src="{URL}pipe-chart.png" alt="The chart, as the last reply brought it back" width="{_cap["w"]}" height="{_cap["h"]}">'
+    f'<span><code>selector="{esc(_pipe["selector"])}"</code> → {_cap["w"]} × {_cap["h"]} px, {_kb(_cap["bytes"])} of PNG</span>'
+    "</div></div>"
+    '<div class="nk-pipe-foot"><button type="button" class="nk-pipe-replay"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Play it again</button>'
+    "<span>Times are milliseconds from the first command. On Windows, or with <code>NOKAP_TRANSPORT=websocket</code>, "
+    "the same messages go over a WebSocket on a free local port instead.</span></div>"
+    "</div>"
+)
+```
+
+[Installation and sandboxes →](user-guide/installation.html){.nk-more}
+
+## Made for scripts and agents {.nk-heading data-eyebrow="Agents"}
+
+The command line covers shells and Makefiles: `nokap webshot` and `nokap from-html` for one capture,
+`nokap batch` for a list of them in a JSON file and `nokap doctor` to check that a machine is ready.
+For AI agents, there's an MCP server with four tools and two prompts, and a set of skills that teach
+an agent when and how to use them.
+
+```{python}
+#| echo: false
+_cli = D["cli"]
+_mcp = D["mcp"]
+
+
+def _term_lines(lines):
+    return "".join(f'<span class="nk-line nk-line-{kind}">{esc(text)}</span>' for kind, text in lines)
+
+
+_doctor = [l for l in _cli["doctor"].splitlines() if l.strip() and not l.startswith("=")]
+_term = (
+    [("cmd", "$ nokap doctor")]
+    + [("out", l) for l in _doctor[1:]]
+    + [("cmd", "$ nokap batch jobs.json --outdir out")]
+    + [("out", l.strip()) for l in _cli["batch"].splitlines() if l.strip()]
+)
+_call = _mcp["call"]
+HTML(
+    '<div class="nk-agents">'
+    '<div class="nk-term">' + _bar("zsh") + '<pre class="nk-term-body"><code>' + _term_lines(_term) + "</code></pre></div>"
+    '<div class="nk-pane nk-mcp">'
+    + _bar("nokap MCP server", f'{len(_mcp["tools"])} tools · {len(_mcp["prompts"])} prompts · {len(_mcp["resources"])} resource')
+    + '<ul class="nk-tools">'
+    + "".join(
+        f'<li class="nk-tool{" nk-tool-on" if t["name"] == _call["tool"] else ""}"><b>{t["name"]}</b>'
+        + "".join(f"<span>{p}</span>" for p in t["params"][:6])
+        + (f'<span class="nk-more-params">+{len(t["params"]) - 6}</span>' if len(t["params"]) > 6 else "")
+        + f'<em>{esc(t["description"].split(". ")[0].rstrip("."))}</em>'
+        + "</li>"
+        for t in _mcp["tools"]
+    )
+    + "</ul>"
+    '<div class="nk-rpc">'
+    f'<div class="nk-rpc-call"><span class="nk-rpc-tag">call</span><pre><code>{esc(json.dumps({"name": _call["tool"], "arguments": _call["arguments"]}, indent=2))}</code></pre></div>'
+    f'<div class="nk-rpc-reply"><span class="nk-rpc-tag">result</span><pre><code>{esc(json.dumps(_call["reply"], indent=2))}</code></pre></div>'
+    "</div>"
+    '<div class="nk-mcp-foot">'
+    + "".join(f'<span class="nk-mcp-chip nk-mcp-prompt"><i>prompt</i>{p}</span>' for p in _mcp["prompts"])
+    + "".join(f'<span class="nk-mcp-chip nk-mcp-res"><i>resource</i>{r}</span>' for r in _mcp["resources"])
+    + "".join(
+        f'<span class="nk-mcp-chip nk-mcp-skill"><i>skill</i>{p.parent.name}</span>'
+        for p in sorted(next((s for s in (Path("skills"), Path("../skills")) if s.is_dir()), Path("skills")).glob("*/SKILL.md"))
+    )
+    + "</div></div></div>"
+)
+```
+
+[The CLI →](user-guide/cli.html){.nk-more}
+[AI agent integration →](user-guide/ai-agent-integration.html){.nk-more}
+
+## Everything in the box {.nk-heading data-eyebrow="Features"}
+
+```{=html}
+<div class="nk-cards">
+  <a class="nk-card" href="user-guide/selectors-and-clipping.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 10V4H10"/><path d="M22 4H28V10"/><path d="M28 22V28H22"/><path d="M10 28H4V22"/><path d="M11 12H21V20H11Z"/></svg>
+    <span class="nk-card-title">Any element</span>
+    <span class="nk-card-text">A selector, a list of them for their union, or a <code>cliprect=</code>, with <code>expand=</code> for room around it.</span>
+  </a>
+  <a class="nk-card" href="user-guide/screenshots.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4H12V12H4Z"/><path d="M14 4H28V18H14"/><path d="M14 18V28H4V14"/><path d="M18 8H24V14"/></svg>
+    <span class="nk-card-title">Sharp at any zoom</span>
+    <span class="nk-card-text">2× and 3× captures painted at that density, not scaled up, for retina screens, slides and print.</span>
+  </a>
+  <a class="nk-card" href="user-guide/pdf-generation.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3H19L25 9V29H7Z"/><path d="M19 3V9H25"/><path d="M3 15H29"/><path d="M11 20H21"/><path d="M11 24H18"/></svg>
+    <span class="nk-card-title">PDFs to measure</span>
+    <span class="nk-card-text">Pages in any paper size, margins and orientation, or paper cut to an element, with text you can select.</span>
+  </a>
+  <a class="nk-card" href="user-guide/quick-start.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 7H28V25H4Z"/><path d="M4 21L11 14L17 20L21 16L28 23"/><path d="M22 11.5A1.5 1.5 0 1 1 21.99 11.5"/></svg>
+    <span class="nk-card-title">Four formats</span>
+    <span class="nk-card-text">PNG, JPEG, WebP or PDF, picked from the file's extension, from a URL, a file or a string of HTML.</span>
+  </a>
+  <a class="nk-card" href="user-guide/installation.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 12H11"/><path d="M3 20H11"/><path d="M21 12H29"/><path d="M21 20H29"/><path d="M11 8H21V24H11Z"/></svg>
+    <span class="nk-card-title">Two dependencies</span>
+    <span class="nk-card-text">Just <code>websockets</code> and <code>click</code>, and the Chrome or Chromium you have, over a pipe with no port to open.</span>
+  </a>
+  <a class="nk-card" href="user-guide/performance-tips.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M18 3L7 18H15L13 29L25 13H17Z"/></svg>
+    <span class="nk-card-title">A browser kept warm</span>
+    <span class="nk-card-text">One Chrome for every capture, launched on the first and closed when you're done, about 150 ms a shot.</span>
+  </a>
+  <a class="nk-card" href="user-guide/installation.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3L27 7.5V15C27 21.5 22.5 26.5 16 29C9.5 26.5 5 21.5 5 15V7.5Z"/><path d="M11 16L14.5 19.5L21 12.5"/></svg>
+    <span class="nk-card-title">Sandbox friendly</span>
+    <span class="nk-card-text"><code>nokap install-chrome</code> fetches <code>chrome-headless-shell</code>, which starts where full Chrome can't.</span>
+  </a>
+  <a class="nk-card" href="user-guide/quick-start.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 5H28V27H4Z"/><path d="M4 11H28"/><path d="M4 17H28"/><path d="M4 22H28"/><path d="M12 11V27"/><path d="M20 11V27"/></svg>
+    <span class="nk-card-title">Great Tables inside</span>
+    <span class="nk-card-text"><code>GT.gtsave()</code> writes PNGs and PDFs of tables through nokap, and nokap works in Jupyter, too.</span>
+  </a>
+  <a class="nk-card" href="user-guide/error-handling.html">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4L29 27H3Z"/><path d="M16 12V19"/><path d="M16 23V23.5"/></svg>
+    <span class="nk-card-title">Errors that explain</span>
+    <span class="nk-card-text">A missing selector, a slow page or an absent browser each raise their own error, saying what to do.</span>
+  </a>
+</div>
+```
+
+## Get started {.nk-heading data-eyebrow="Install"}
+
+```{python}
+#| echo: false
+_lines = [
+    ("cmd", "$ pip install nokap"),
+    ("cmd", "$ python"),
+    ("py", ">>> import nokap"),
+    ("py", '>>> nokap.webshot("https://example.com", "example.png")'),
+    ("out", "PosixPath('example.png')"),
+    ("py", '>>> nokap.from_html("<h1>No cap.</h1>", "nocap.pdf", selector="h1")'),
+    ("out", "PosixPath('nocap.pdf')"),
+]
+HTML(
+    '<div class="nk-term nk-term-install">'
+    + _bar("zsh")
+    + '<pre class="nk-term-body"><code>'
+    + "".join(f'<span class="nk-line nk-line-{kind}">{esc(text)}</span>' for kind, text in _lines)
+    + "</code></pre></div>"
+)
+```
+
+nokap finds the Chrome or Chromium already on your machine. If there isn't one, or you're inside a
+sandbox where full Chrome can't start, `nokap install-chrome` downloads Chrome's standalone headless
+build. Then take the [quick start](user-guide/quick-start.html), or read the
+[User Guide](user-guide/get-started.html) from the beginning.
+
+```{=html}
+<div class="nk-env">
+  <div class="nk-env-head"><span class="nk-env-title">Four knobs, all optional</span><span class="nk-env-note">environment variables, read when a renderer starts</span></div>
+  <dl class="nk-env-grid">
+    <div><dt><code>CHROME_PATH</code></dt><dd>The browser to use, ahead of everything nokap would find on its own.</dd></div>
+    <div><dt><code>NOKAP_TRANSPORT</code></dt><dd><code>pipe</code> (the default on macOS and Linux) or <code>websocket</code> (the default on Windows).</dd></div>
+    <div><dt><code>NOKAP_CHROME_ARGS</code></dt><dd>Extra Chrome flags for every launch, quoted as a shell would.</dd></div>
+    <div><dt><code>NOKAP_CACHE_DIR</code></dt><dd>Where <code>nokap install-chrome</code> keeps the browsers it downloads.</dd></div>
+  </dl>
+  <div class="nk-env-foot"><span>Python 3.10+</span><span>Chrome, Chromium or Edge</span><span>macOS · Linux · Windows</span><span>MIT licensed</span></div>
+</div>
+```
