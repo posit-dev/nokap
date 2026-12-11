@@ -25,25 +25,46 @@ class Session:
         Initial viewport width in pixels.
     height
         Initial viewport height in pixels.
+    isolated
+        Create the tab inside a temporary browser context that is disposed when
+        the session closes or the CDP client disconnects.
     """
 
     def __init__(
-        self, cdp: SyncCDP | SyncPipeCDP, width: int = 992, height: int = 744
+        self,
+        cdp: SyncCDP | SyncPipeCDP,
+        width: int = 992,
+        height: int = 744,
+        *,
+        isolated: bool = False,
     ) -> None:
         self._cdp = cdp
         self._session_id: str | None = None
         self._target_id: str | None = None
+        self._context_id: str | None = None
         self._width = width
         self._height = height
         self._device_scale_factor = 1.0
         self._closed = False
 
-        self._create()
+        try:
+            if isolated:
+                result = self._cdp.send(
+                    "Target.createBrowserContext", {"disposeOnDetach": True}
+                )
+                self._context_id = result["browserContextId"]
+            self._create()
+        except BaseException:
+            self.close()
+            raise
 
     def _create(self) -> None:
         """Create a new target (tab) and attach to it."""
         # Create a new blank tab
-        result = self._cdp.send("Target.createTarget", {"url": "about:blank"})
+        params = {"url": "about:blank"}
+        if self._context_id is not None:
+            params["browserContextId"] = self._context_id
+        result = self._cdp.send("Target.createTarget", params)
         self._target_id = result["targetId"]
 
         # Attach to the target with flatten mode (session messages on same WS)
@@ -84,12 +105,13 @@ class Session:
         def on_load(params: dict[str, Any]) -> None:
             load_fired["done"] = True
 
+        display_url = "data:<inline HTML>" if url.startswith("data:") else url
         self._cdp.on("Page.loadEventFired", on_load)
 
         try:
             result = self._send("Page.navigate", {"url": url})
             if "errorText" in result:
-                raise NavigationError(url, result["errorText"])
+                raise NavigationError(display_url, result["errorText"])
 
             # Wait for load event
             deadline = time.monotonic() + timeout
@@ -97,7 +119,7 @@ class Session:
                 time.sleep(0.05)
 
             if not load_fired["done"]:
-                raise PageLoadTimeout(url, timeout)
+                raise PageLoadTimeout(display_url, timeout)
         finally:
             self._cdp.off("Page.loadEventFired", on_load)
 
@@ -260,11 +282,16 @@ class Session:
         if self._closed:
             return
         self._closed = True
-        if self._target_id:
-            try:
+        try:
+            if self._context_id is not None:
+                self._cdp.send(
+                    "Target.disposeBrowserContext",
+                    {"browserContextId": self._context_id},
+                )
+            elif self._target_id:
                 self._cdp.send("Target.closeTarget", {"targetId": self._target_id})
-            except Exception:
-                pass
+        except Exception:
+            pass
 
     def __enter__(self) -> Session:
         return self

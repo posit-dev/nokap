@@ -11,6 +11,7 @@ from threading import Thread
 import pytest
 
 import nokap
+from nokap._cdp import SyncCDP
 
 pytestmark = pytest.mark.integration
 
@@ -184,6 +185,52 @@ def test_renderer_does_not_restart_closed_browser(
         with pytest.raises(nokap.NokapError, match="not running"):
             renderer.from_html(HTML, tmp_path / "unexpected.png")
         assert renderer.browser is browser and not browser.is_alive()
+
+
+def test_remote_renderer_captures_and_leaves_browser_running(
+    tmp_path: Path, chrome_path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with (
+        nokap.Chrome(chrome_path, transport="websocket") as browser,
+        SyncCDP(browser.ws_url) as inspector,
+    ):
+
+        def page_ids() -> set[str]:
+            return {
+                target["targetId"]
+                for target in inspector.send("Target.getTargets")["targetInfos"]
+                if target["type"] == "page"
+            }
+
+        original_pages = page_ids()
+        assert original_pages
+        original_contexts = inspector.send("Target.getBrowserContexts")[
+            "browserContextIds"
+        ]
+        # Launch settings are irrelevant to a borrowed browser.
+        monkeypatch.setenv("NOKAP_TRANSPORT", "invalid")
+        with nokap.Renderer(cdp_url=browser.ws_url) as renderer:
+            output = tmp_path / "remote.png"
+            assert renderer.from_html(HTML, output, selector="#target") == output
+            assert_color(output, (0, 255, 0))
+            pdf = tmp_path / "remote.pdf"
+            nokap.from_html(HTML, pdf, renderer=renderer, selector="#target")
+            assert pdf.read_bytes().startswith(b"%PDF-")
+            with pytest.raises(ValueError, match="requires an HTTP"):
+                renderer.webshot(tmp_path / "private.html")
+            with pytest.raises(ValueError, match="requires an HTTP"):
+                renderer.webshot("file:///private.html")
+            with pytest.raises(nokap.SelectorError):
+                renderer.from_html(HTML, output, selector="#missing")
+            assert (
+                inspector.send("Target.getBrowserContexts")["browserContextIds"]
+                == original_contexts
+            )
+
+        assert browser.is_alive()
+        assert page_ids() == original_pages
+        with pytest.raises(RuntimeError, match="closed"):
+            renderer.from_html(HTML, output)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable fixture")

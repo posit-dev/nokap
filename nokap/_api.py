@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import atexit
+import base64
+import logging
 import tempfile
 import time
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from ._browser import Chrome
 from ._cdp import SyncCDP
@@ -28,7 +31,7 @@ __all__ = [
 
 class Renderer:
     """
-    Own a configured Chrome browser and connection for repeated captures.
+    Launch or connect to Chrome for repeated captures.
 
     Construction launches Chrome immediately. Options match `Chrome`: `path`
     selects the executable, `headless` controls headless mode, `extra_args` are
@@ -36,9 +39,13 @@ class Renderer:
     `transport` overrides NOKAP_TRANSPORT. Environment settings are read at
     construction. Pipes are the default on macOS/Linux; Windows uses WebSockets.
 
-    Use as a context manager or call `close()` to release the connection, browser,
-    and temporary profile. Closing is terminal. If the browser exits unexpectedly,
-    create a new renderer. Use separate instances for independent tasks.
+    Set `cdp_url` to a browser-level `ws://` or `wss://` endpoint to borrow an
+    existing Chromium browser. Launch options do not apply. Each capture uses a
+    temporary browser context. Closing disconnects without shutting down Chrome.
+
+    Use as a context manager or call `close()` to release the connection and any
+    locally owned browser and profile. Closing is terminal. If the connection is
+    lost, create a new renderer. Use separate instances for independent tasks.
 
     Pass this object to `webshot()` or `from_html()` with `renderer=`, or call its
     methods. Captures borrow the renderer and close only their own browser tab.
@@ -52,47 +59,79 @@ class Renderer:
         extra_args: list[str] | None = None,
         timeout: float = 20.0,
         transport: str | None = None,
+        cdp_url: str | None = None,
     ) -> None:
         self._resources = ExitStack()
         self._closed = False
+        self._browser: Chrome | None = None
+        self._cdp: SyncCDP | SyncPipeCDP
         try:
-            self._browser = Chrome(
-                path,
-                headless=headless,
-                extra_args=extra_args,
-                timeout=timeout,
-                transport=transport,
-            )
-            self._resources.callback(self._browser.close)
-            self._cdp: SyncCDP | SyncPipeCDP
-            if self._browser.transport == "pipe":
-                self._cdp = SyncPipeCDP(*self._browser.pipes)
+            if cdp_url is not None:
+                if path is not None or not headless or extra_args or transport:
+                    raise ValueError("Chrome launch options conflict with cdp_url")
+                self._connect_remote(cdp_url, timeout)
             else:
-                self._cdp = SyncCDP(self._browser.ws_url)
-            self._resources.callback(self._cdp.close)
-            try:
-                self._cdp.connect()
-            except (ConnectionError_, FutureTimeoutError) as error:
+                self._browser = Chrome(
+                    path,
+                    headless=headless,
+                    extra_args=extra_args,
+                    timeout=timeout,
+                    transport=transport,
+                )
+                self._resources.callback(self._browser.close)
                 if self._browser.transport == "pipe":
-                    raise ChromeStartError(
-                        "Chrome DevTools pipe failed to start",
-                        stderr=self._browser.stderr,
-                    ) from error
-                raise
+                    self._cdp = SyncPipeCDP(*self._browser.pipes)
+                else:
+                    self._cdp = SyncCDP(self._browser.ws_url)
+                self._resources.callback(self._cdp.close)
+                try:
+                    self._cdp.connect()
+                except (ConnectionError_, FutureTimeoutError) as error:
+                    if self._browser.transport == "pipe":
+                        raise ChromeStartError(
+                            "Chrome DevTools pipe failed to start",
+                            stderr=self._browser.stderr,
+                        ) from error
+                    raise
         except BaseException:
             self.close()
             raise
         atexit.register(self.close)
 
+    def _connect_remote(self, cdp_url: str, timeout: float) -> None:
+        """Open a borrowed socket without logging its potentially signed URI."""
+        try:
+            parsed = urlsplit(cdp_url)
+            valid = parsed.scheme in ("ws", "wss") and parsed.hostname
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError("cdp_url must be a browser-level ws:// or wss:// URL")
+
+        # WebSocket debug logs include the HTTP upgrade path and query string.
+        logger = logging.Logger("nokap.remote_cdp", logging.CRITICAL + 1)
+        self._cdp = SyncCDP(cdp_url, connect_timeout=timeout, logger=logger)
+        self._resources.callback(self._cdp.close)
+        try:
+            self._cdp.connect()
+        except Exception:
+            raise ConnectionError_("Could not connect to the remote browser") from None
+
+    @property
+    def _remote(self) -> bool:
+        return self._browser is None
+
     @property
     def browser(self) -> Chrome:
-        """The owned Chrome process; its lifetime is managed by this renderer."""
+        """The owned Chrome process. Raises for a remote renderer."""
+        if self._browser is None:
+            raise RuntimeError("A remote renderer does not own a Chrome process")
         return self._browser
 
     def _get_cdp(self) -> SyncCDP | SyncPipeCDP:
         if self._closed:
             raise RuntimeError("Renderer is closed; create a new Renderer.")
-        if not self._browser.is_alive():
+        if self._browser is not None and not self._browser.is_alive():
             raise ConnectionError_(
                 "Renderer browser is not running; create a new Renderer."
             )
@@ -187,7 +226,9 @@ def webshot(
     ----------
     url
         URL to capture. Can be an http/https URL, a `file://` URL, or a local
-        file path (automatically converted to a `file://` URL).
+        file path (automatically converted to a `file://` URL). Remote
+        renderers require an http/https URL reachable from the browser or a
+        data URL.
     file
         Output file path. The format is determined by extension:
         `.png`, `.jpg`/`.jpeg`, `.webp` for images; `.pdf` for PDF.
@@ -232,7 +273,14 @@ def webshot(
     """
     # Resolve URL
     url_str: str
-    if isinstance(url, Path) or not is_url(str(url)):
+    remote = renderer is not None and renderer._remote
+    if remote:
+        if isinstance(url, Path) or not url.startswith(
+            ("http://", "https://", "data:")
+        ):
+            raise ValueError("Remote webshot requires an HTTP, HTTPS, or data URL")
+        url_str = url
+    elif isinstance(url, Path) or not is_url(str(url)):
         url_str = file_url(url)
     else:
         url_str = str(url)
@@ -247,7 +295,7 @@ def webshot(
         try:
             owner = renderer if renderer is not None else _get_renderer()
             cdp = owner._get_cdp()
-            session = Session(cdp, width=vwidth, height=vheight)
+            session = Session(cdp, width=vwidth, height=vheight, isolated=remote)
             break
         except (ConnectionError_, ChromeStartError, OSError):
             if renderer is not None or attempt == _MAX_RETRIES:
@@ -342,7 +390,9 @@ def from_html(
         PDF. Wide elements (e.g., tables) are automatically detected and
         rendered at their natural width.
     encoding
-        Character encoding for the HTML file.
+        Character encoding for a local HTML file. Remote renderers send the
+        HTML string as UTF-8 in a data URL. Use inline styles and embedded
+        images for self-contained documents; relative paths cannot resolve.
     renderer
         Renderer to borrow for this capture. If None, use the shared default.
         This function does not close an explicit renderer.
@@ -355,6 +405,16 @@ def from_html(
     Path
         The absolute path to the output file.
     """
+    if renderer is not None and renderer._remote:
+        content = base64.b64encode(html.encode("utf-8")).decode("ascii")
+        return webshot(
+            f"data:text/html;charset=utf-8;base64,{content}",
+            file,
+            selector=selector,
+            renderer=renderer,
+            **kwargs,
+        )
+
     # Write HTML to a temp file
     with tempfile.NamedTemporaryFile(
         mode="w",

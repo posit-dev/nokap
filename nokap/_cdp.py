@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -27,9 +28,18 @@ class CDPConnection:
         Default timeout in seconds for command responses.
     """
 
-    def __init__(self, ws_url: str, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        ws_url: str,
+        timeout: float = 30.0,
+        *,
+        connect_timeout: float = 10.0,
+        logger: logging.Logger | None = None,
+    ) -> None:
         self._ws_url = ws_url
         self._timeout = timeout
+        self._connect_timeout = connect_timeout
+        self._logger = logger
         self._ws: websockets.asyncio.client.ClientConnection | None = None
         self._cmd_id = 0
         self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
@@ -42,6 +52,8 @@ class CDPConnection:
         self._ws = await websockets.asyncio.client.connect(
             self._ws_url,
             max_size=100 * 1024 * 1024,  # 100MB max message size for screenshots
+            open_timeout=self._connect_timeout,
+            logger=self._logger,
         )
         self._recv_task = asyncio.create_task(self._receive_loop())
 
@@ -190,9 +202,18 @@ class SyncCDP:
         Default timeout in seconds for command responses.
     """
 
-    def __init__(self, ws_url: str, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        ws_url: str,
+        timeout: float = 30.0,
+        *,
+        connect_timeout: float = 10.0,
+        logger: logging.Logger | None = None,
+    ) -> None:
         self._ws_url = ws_url
         self._timeout = timeout
+        self._connect_timeout = connect_timeout
+        self._logger = logger
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
         self._connection: CDPConnection | None = None
@@ -215,17 +236,23 @@ class SyncCDP:
         self._started.set()
         self._loop.run_forever()
 
-    def _run_coroutine(self, coro: Any) -> Any:
+    def _run_coroutine(self, coro: Any, timeout: float | None = None) -> Any:
         """Submit a coroutine to the background loop and wait for the result."""
         if self._loop is None or self._loop.is_closed():
             raise RuntimeError("Background event loop is not running")
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return future.result(timeout=self._timeout + 5)
+        deadline = self._timeout if timeout is None else timeout
+        return future.result(timeout=deadline + 5)
 
     def connect(self) -> None:
         """Connect to the Chrome DevTools WebSocket."""
-        self._connection = CDPConnection(self._ws_url, self._timeout)
-        self._run_coroutine(self._connection.connect())
+        self._connection = CDPConnection(
+            self._ws_url,
+            self._timeout,
+            connect_timeout=self._connect_timeout,
+            logger=self._logger,
+        )
+        self._run_coroutine(self._connection.connect(), timeout=self._connect_timeout)
 
     def send(
         self,
