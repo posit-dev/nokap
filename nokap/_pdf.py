@@ -273,6 +273,10 @@ def capture_element_pdf(
             "headerTemplate": "",
             "footerTemplate": "",
             "transferMode": "ReturnAsBase64",
+            # The hidden content still takes up room, so a page taller than the
+            # element would print as several pages, and Chrome repeats a fixed
+            # element on each one. The element is all on the first.
+            "pageRanges": "1",
         }
 
         result = session._send("Page.printToPDF", params)
