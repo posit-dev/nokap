@@ -1,0 +1,2193 @@
+/* The homepage's showcase (with assets/homepage/backdrop.js and homepage.js) */
+
+.gd-homepage {
+  --nk-ink: var(--gd-text-primary, #17181c);
+  --nk-muted: var(--gd-text-muted, #646a73);
+  --nk-surface: var(--gd-bg-secondary, #f6f5f2);
+  --nk-panel: var(--gd-bg-primary, #fff);
+  --nk-border: var(--gd-border-color, #e4e2dd);
+  --nk-red: #e0142f;
+  --nk-red-soft: rgba(224, 20, 47, 0.08);
+  --nk-red-line: rgba(224, 20, 47, 0.45);
+  --nk-deep: #8a0618;
+  --nk-btn-bg: #17181c;
+  --nk-btn-fg: #fff;
+  --nk-shadow: 0 18px 40px -28px rgba(23, 24, 28, 0.5);
+  /* (The pipe's three kinds of message) */
+  --nk-cmd: #2563eb;
+  --nk-reply: #059669;
+  --nk-event: #d97706;
+  /* (The slash's heat, from its deepest red to a spark) */
+  --nk-heat: linear-gradient(90deg, #8a0618, #e0142f 38%, #ff5a36 70%, #ffb020);
+  --nk-mono: var(--bs-font-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  --nk-radius: 14px;
+  /* (Python's colors, in the code lines) */
+  --nk-t-s: #0b7a55;
+  --nk-t-k: #b0122a;
+  --nk-t-n: #a8326e;
+  --nk-t-a: #9a5b00;
+  --nk-t-f: #2557c9;
+  --nk-t-c: #8a9099;
+}
+
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .gd-homepage,
+body.quarto-dark.gd-homepage {
+  --nk-ink: var(--gd-text-primary, #ece5d8);
+  --nk-muted: var(--gd-text-muted, #949aa4);
+  --nk-surface: var(--gd-bg-secondary, #161b22);
+  --nk-panel: var(--gd-bg-primary, #0d1117);
+  --nk-border: var(--gd-border-color, #30363d);
+  --nk-red: #ff3048;
+  --nk-red-soft: rgba(255, 48, 72, 0.12);
+  --nk-red-line: rgba(255, 48, 72, 0.55);
+  --nk-deep: #9e0a20;
+  --nk-btn-bg: #f3efe8;
+  --nk-btn-fg: #0d1117;
+  --nk-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.9);
+  --nk-cmd: #60a5fa;
+  --nk-reply: #34d399;
+  --nk-event: #fbbf24;
+  --nk-heat: linear-gradient(90deg, #b0102a, #ff3048 38%, #ff7046 70%, #ffc23d);
+  --nk-t-s: #7ee2b8;
+  --nk-t-k: #ff6b7d;
+  --nk-t-n: #f0a6ca;
+  --nk-t-a: #ffc56b;
+  --nk-t-f: #8ab4ff;
+  --nk-t-c: #6e7681;
+}
+
+/* ── The hero ─────────────────────────────────────────────────────────────────────────────────── */
+
+/* The backdrop (backdrop.js): a viewfinder across the page, from under the navbar to below the
+   hero (fading out there), behind the page's content */
+.gd-homepage .gd-hero > #nk-backdrop {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent);
+}
+
+.gd-homepage .gd-hero > #nk-backdrop.nk-on {
+  opacity: 1;
+}
+
+/* (In dark mode, the page's background is <html>'s alone, so that the backdrop shows over it) */
+body.quarto-dark.gd-homepage,
+body.quarto-dark.gd-homepage :is(#quarto-content, main.content, #quarto-document-content) {
+  background-color: transparent;
+}
+
+/* The logo, set into the page (homepage.js) so it can be slashed again, and throw sparks: the
+   picture of it waits, in case that never comes, and then shows */
+.gd-homepage .gd-hero-logo {
+  opacity: 0;
+  animation: nk-show 0s 2s forwards;
+}
+
+@keyframes nk-show {
+  to {
+    opacity: 1;
+  }
+}
+
+.gd-homepage .gd-hero.nk-logo-live img.gd-hero-logo {
+  display: none !important;
+}
+
+.gd-homepage .gd-hero .nk-live {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 1.1rem;
+  cursor: crosshair;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gd-homepage .gd-hero .nk-live > svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: clamp(110px, 17vw, 200px);
+  overflow: visible;
+}
+
+.gd-homepage .gd-hero .nk-sparks {
+  position: absolute;
+  inset: -40% -12%;
+  width: 124%;
+  height: 180%;
+  pointer-events: none;
+}
+
+/* (In dark mode, the light logo's colors, mapped to the dark one's, as scripts/brand.py has them) */
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .nk-live [fill="#17181c"] {
+  fill: #ece5d8;
+}
+
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .nk-live [stroke="#17181c"] {
+  stroke: #ece5d8;
+}
+
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .nk-live .nk-word[stroke] {
+  stroke: #f3efe8;
+}
+
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .nk-live [fill="#e0142f"] {
+  fill: #ff3048;
+}
+
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .nk-live [stroke="#e0142f"] {
+  stroke: #ff3048;
+}
+
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .nk-live [fill="#8a0618"] {
+  fill: #9e0a20;
+}
+
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .nk-live [stroke="#ff8a96"] {
+  stroke: #ffc2c8;
+}
+
+:is(body.quarto-dark, html.quarto-dark, [data-bs-theme="dark"]) .nk-live > svg {
+  filter: drop-shadow(0 0 22px rgba(255, 48, 72, 0.16));
+}
+
+/* The tagline, typed in letter by letter, with its last two words in red */
+.gd-homepage .gd-hero-tagline {
+  color: var(--nk-muted);
+  font-size: 1.3rem;
+  max-width: 660px;
+}
+
+.nk-tw {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.nk-tc {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.4em) scale(0.9);
+  filter: blur(4px);
+}
+
+.nk-typed .nk-tc {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1),
+    filter 0.35s ease;
+  transition-delay: calc(var(--d) * 1ms);
+}
+
+.gd-homepage .gd-hero-tagline .nk-nocap {
+  color: var(--nk-red);
+  font-weight: 700;
+}
+
+@media print {
+  .gd-homepage .gd-hero > #nk-backdrop,
+  .gd-homepage .gd-hero .nk-sparks {
+    display: none;
+  }
+}
+
+/* ── The lead, the calls to action and the stats ──────────────────────────────────────────────── */
+
+.gd-homepage #quarto-document-content > p:first-of-type {
+  font-size: 1.15rem;
+  line-height: 1.65;
+}
+
+.nk-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.5rem 0 1.8rem;
+}
+
+.nk-cta > p {
+  display: contents;
+}
+
+.nk-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.52rem 1.1rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 999px;
+  background: var(--nk-panel);
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    transform 0.15s,
+    box-shadow 0.25s;
+}
+
+.gd-homepage a.nk-btn,
+.gd-homepage a.nk-btn:hover {
+  color: var(--nk-ink);
+  text-decoration: none;
+}
+
+.nk-btn:hover {
+  border-color: var(--nk-red-line);
+  transform: translateY(-1px);
+}
+
+.gd-homepage a.nk-btn-primary,
+.gd-homepage a.nk-btn-primary:hover {
+  background: var(--nk-btn-bg);
+  border-color: var(--nk-btn-bg);
+  color: var(--nk-btn-fg);
+}
+
+/* (A glow of the slash's heat, on hover) */
+.nk-btn-primary::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--nk-heat);
+  opacity: 0;
+  filter: blur(7px);
+  transition: opacity 0.25s;
+}
+
+.nk-btn-primary:hover::before {
+  opacity: 0.8;
+}
+
+.nk-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.46rem 0.95rem;
+  border: 1px dashed var(--nk-border);
+  border-radius: 999px;
+  background: var(--nk-surface);
+  color: var(--nk-ink);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.nk-install:hover {
+  border-color: var(--nk-red-line);
+}
+
+.gd-homepage .nk-install code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.88rem;
+}
+
+.nk-prompt {
+  color: var(--nk-muted);
+  user-select: none;
+}
+
+.nk-install i {
+  color: var(--nk-muted);
+}
+
+.nk-install.nk-copied i {
+  color: var(--nk-reply);
+}
+
+.nk-stats {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0 0 1rem;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius);
+  background: color-mix(in srgb, var(--nk-panel) 78%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+}
+
+/* (A line of the slash's heat along the top, drawn in as the numbers count) */
+.nk-stats::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--nk-heat);
+  transform-origin: left;
+  transform: scaleX(var(--nk-drawn, 1));
+  transition: transform 1.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.nk-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.95rem 0.9rem 0.85rem;
+  border-left: 1px solid var(--nk-border);
+}
+
+.nk-stat:first-child {
+  border-left: 0;
+}
+
+.nk-stat-num {
+  font-family: var(--nk-mono);
+  font-size: 1.55rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  background: var(--nk-heat);
+  background-size: 500% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  white-space: nowrap;
+}
+
+.nk-stat:nth-child(1) .nk-stat-num { background-position: 0% 0; }
+.nk-stat:nth-child(2) .nk-stat-num { background-position: 25% 0; }
+.nk-stat:nth-child(3) .nk-stat-num { background-position: 50% 0; }
+.nk-stat:nth-child(4) .nk-stat-num { background-position: 75% 0; }
+.nk-stat:nth-child(5) .nk-stat-num { background-position: 100% 0; }
+
+.nk-stat-label {
+  color: var(--nk-muted);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+/* ── Section headings ─────────────────────────────────────────────────────────────────────────── */
+
+.gd-homepage section.nk-heading {
+  margin-top: 4.2rem;
+}
+
+.gd-homepage section.nk-heading > h2 {
+  margin-top: 0.35rem;
+  border-bottom: 0;
+  font-size: 1.95rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.nk-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.nk-eyebrow-num {
+  color: var(--nk-red);
+  font-weight: 700;
+}
+
+.nk-eyebrow svg {
+  width: 46px;
+  height: 12px;
+  overflow: visible;
+}
+
+.nk-eyebrow svg path {
+  fill: none;
+  stroke: var(--nk-red);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.7, 0, 0.3, 1) 0.15s;
+}
+
+.nk-armed .nk-eyebrow svg path {
+  stroke-dashoffset: 60;
+}
+
+.nk-armed .nk-eyebrow.nk-in svg path {
+  stroke-dashoffset: 0;
+}
+
+/* Things that rise into place as they come into view (only when the script has armed them) */
+.nk-rise {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: calc(var(--nk-delay, 0) * 1ms);
+}
+
+.nk-rise.nk-in {
+  opacity: 1;
+  transform: none;
+}
+
+.gd-homepage a.nk-more {
+  display: inline-flex;
+  margin: 0.2rem 0.4rem 0 0;
+  padding: 0.22rem 0.7rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 999px;
+  color: var(--nk-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+.gd-homepage a.nk-more:hover {
+  border-color: var(--nk-red-line);
+}
+
+/* Panels with a title bar */
+.nk-lab,
+.nk-pane,
+.nk-term,
+.nk-pipe {
+  position: relative;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius);
+  background: var(--nk-panel);
+  box-shadow: var(--nk-shadow);
+  overflow: hidden;
+}
+
+.nk-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.35rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--nk-border);
+  background: var(--nk-surface);
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.76rem;
+}
+
+.nk-bar-note {
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nk-file {
+  color: var(--nk-ink);
+  font-weight: 600;
+}
+
+.nk-lights {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.nk-lights i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--nk-border);
+}
+
+.nk-lights i:nth-child(1) { background: color-mix(in srgb, var(--nk-red) 75%, var(--nk-border)); }
+.nk-lights i:nth-child(2) { background: color-mix(in srgb, var(--nk-event) 70%, var(--nk-border)); }
+.nk-lights i:nth-child(3) { background: color-mix(in srgb, var(--nk-reply) 70%, var(--nk-border)); }
+
+/* Lines of Python */
+.gd-homepage pre.nk-code {
+  margin: 0;
+  padding: 0.7rem 0.95rem;
+  border: 0;
+  border-top: 1px solid var(--nk-border);
+  border-radius: 0;
+  background: var(--nk-surface);
+  color: var(--nk-ink);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gd-homepage pre.nk-code code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  white-space: inherit;
+}
+
+.nk-t-s { color: var(--nk-t-s); }
+.nk-t-k { color: var(--nk-t-k); font-weight: 600; }
+.nk-t-n { color: var(--nk-t-n); }
+.nk-t-a { color: var(--nk-t-a); }
+.nk-t-f { color: var(--nk-t-f); }
+.nk-t-c { color: var(--nk-t-c); font-style: italic; }
+
+/* (A flash over a line that's just changed) */
+.nk-code.nk-flash code {
+  animation: nk-flash-code 0.6s ease;
+}
+
+@keyframes nk-flash-code {
+  from {
+    background: var(--nk-red-soft);
+  }
+}
+
+/* Chips: the lab's options, the PDF's toggle */
+.nk-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.nk-group-label {
+  margin-right: 0.1rem;
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.78rem;
+}
+
+.nk-chip {
+  padding: 0.18rem 0.6rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 999px;
+  background: var(--nk-panel);
+  color: var(--nk-ink);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.gd-homepage .nk-chip code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.76rem;
+}
+
+.nk-chip:hover {
+  border-color: var(--nk-red-line);
+}
+
+.nk-chip[aria-pressed="true"] {
+  border-color: var(--nk-red);
+  background: var(--nk-red);
+  color: #fff;
+}
+
+/* ── The capture lab ──────────────────────────────────────────────────────────────────────────── */
+
+.nk-lab {
+  margin: 1.6rem 0 1rem;
+}
+
+.nk-lab-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid var(--nk-border);
+}
+
+.nk-lab-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+}
+
+.nk-lab-page {
+  position: relative;
+  align-self: start;
+  margin: 0.85rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.nk-lab-page img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The box nokap measured: the page around it dimmed, its corners bracketed */
+.nk-lab-box {
+  position: absolute;
+  border: 1.5px solid var(--nk-red);
+  box-shadow: 0 0 0 999px rgba(23, 24, 28, 0.34);
+  transition:
+    left 0.55s cubic-bezier(0.3, 1.3, 0.4, 1),
+    top 0.55s cubic-bezier(0.3, 1.3, 0.4, 1),
+    width 0.55s cubic-bezier(0.3, 1.3, 0.4, 1),
+    height 0.55s cubic-bezier(0.3, 1.3, 0.4, 1);
+}
+
+.nk-lab-box i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 0 solid var(--nk-red);
+}
+
+.nk-lab-box i:nth-child(1) { top: -5px; left: -5px; border-width: 3px 0 0 3px; }
+.nk-lab-box i:nth-child(2) { top: -5px; right: -5px; border-width: 3px 3px 0 0; }
+.nk-lab-box i:nth-child(3) { bottom: -5px; right: -5px; border-width: 0 3px 3px 0; }
+.nk-lab-box i:nth-child(4) { bottom: -5px; left: -5px; border-width: 0 0 3px 3px; }
+
+.nk-lab-tag {
+  position: absolute;
+  left: -1.5px;
+  bottom: 100%;
+  margin-bottom: 4px;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--nk-red);
+  color: #fff;
+  font-family: var(--nk-mono);
+  font-size: 0.66rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* (Below the box, when there's no room above it) */
+.nk-lab-box.nk-tag-in .nk-lab-tag {
+  bottom: auto;
+  top: 100%;
+  margin: 4px 0 0;
+}
+
+/* A shutter's flash, as the box settles */
+.nk-lab-box.nk-snap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  animation: nk-snap 0.45s ease-out forwards;
+}
+
+@keyframes nk-snap {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.nk-lab-out {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 0.85rem 0.85rem 0.85rem 0;
+}
+
+/* The picture nokap wrote, on a checkerboard (so its edges show) */
+.nk-lab-shot {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: 0.9rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 8px;
+  background:
+    repeating-conic-gradient(rgba(127, 127, 127, 0.11) 0 25%, transparent 0 50%) 0 0 / 14px 14px,
+    var(--nk-surface);
+}
+
+.nk-lab-shot img {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  width: auto;
+  height: auto;
+  box-shadow: 0 0 0 1px var(--nk-red-line), 0 10px 26px -14px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.2s;
+}
+
+.nk-lab-shot img.nk-fade {
+  opacity: 0.35;
+}
+
+/* Its pixels at each zoom, to scale (homepage.js), beside its size, file size and time */
+.nk-lab-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 1.1rem;
+  align-items: center;
+}
+
+.nk-lab-px {
+  position: relative;
+  width: 100%;
+  height: 96px;
+}
+
+.nk-lab-px span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 1px dashed var(--nk-border);
+  border-radius: 3px;
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.62rem;
+  line-height: 1;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s;
+}
+
+.nk-lab-px span b {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  font-weight: 600;
+}
+
+.nk-lab-px span.nk-on {
+  border: 1.5px solid var(--nk-red);
+  background: var(--nk-red-soft);
+  color: var(--nk-red);
+}
+
+.nk-lab-meta {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.nk-lab-meta > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px dashed var(--nk-border);
+}
+
+.nk-lab-meta > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.nk-pdf-meta > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.nk-lab-meta dt,
+.nk-pdf-meta dt {
+  margin: 0;
+  padding: 0;
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.66rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.nk-lab-meta dd,
+.nk-pdf-meta dd {
+  margin: 0;
+  padding: 0;
+  font-family: var(--nk-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── The loupe ────────────────────────────────────────────────────────────────────────────────── */
+
+.nk-loupe {
+  margin: 1.6rem 0 1rem;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius);
+  box-shadow: var(--nk-shadow);
+  overflow: hidden;
+}
+
+.nk-loupe-view {
+  position: relative;
+  aspect-ratio: var(--ratio);
+  background: #fff;
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.nk-loupe-view img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.nk-loupe-b {
+  clip-path: inset(0 0 0 var(--split));
+}
+
+.nk-loupe-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--nk-red);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+
+.nk-loupe-handle i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--nk-red);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.nk-loupe-handle i::before,
+.nk-loupe-handle i::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  margin-top: -5px;
+  border: 5px solid transparent;
+}
+
+.nk-loupe-handle i::before {
+  left: 3px;
+  border-right-color: #fff;
+}
+
+.nk-loupe-handle i::after {
+  right: 3px;
+  border-left-color: #fff;
+}
+
+.nk-loupe-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.nk-loupe-label {
+  position: absolute;
+  bottom: 0.7rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  background: rgba(23, 24, 28, 0.82);
+  color: #fff;
+  font-family: var(--nk-mono);
+  font-size: 0.72rem;
+  pointer-events: none;
+}
+
+.nk-loupe-label b {
+  color: #ff8a96;
+}
+
+.nk-loupe-l {
+  left: 0.7rem;
+}
+
+.nk-loupe-r {
+  right: 0.7rem;
+}
+
+.nk-range-focus .nk-loupe-handle i {
+  outline: 3px solid var(--nk-red-line);
+  outline-offset: 3px;
+}
+
+/* ── The PDFs ─────────────────────────────────────────────────────────────────────────────────── */
+
+.nk-pdf {
+  margin: 1.6rem 0 1rem;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius);
+  background: var(--nk-panel);
+  box-shadow: var(--nk-shadow);
+  overflow: hidden;
+}
+
+.nk-pdf-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid var(--nk-border);
+  background: var(--nk-surface);
+}
+
+.nk-pdf-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* The paper: letter-sized for the page, cut down to the table for the selector, at one scale */
+.nk-pdf-stage {
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--nk-letter-h, 436px) + 3rem);
+  padding: 1.5rem;
+  background:
+    radial-gradient(circle at 50% 40%, var(--nk-red-soft), transparent 70%),
+    repeating-linear-gradient(0deg, transparent 0 23px, rgba(127, 127, 127, 0.08) 23px 24px),
+    repeating-linear-gradient(90deg, transparent 0 23px, rgba(127, 127, 127, 0.08) 23px 24px);
+}
+
+.nk-paper {
+  position: relative;
+  width: var(--pw);
+  height: var(--ph);
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.08),
+    0 22px 40px -18px rgba(0, 0, 0, 0.45);
+  transition:
+    width 0.9s cubic-bezier(0.7, 0, 0.2, 1),
+    height 0.9s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.nk-paper img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: top left;
+  transition: opacity 0.45s ease;
+}
+
+.nk-paper[data-show="page"] .nk-paper-el,
+.nk-paper[data-show="element"] .nk-paper-page {
+  opacity: 0;
+}
+
+/* (The paper's measurements, along its top and right edges) */
+.nk-paper-w,
+.nk-paper-h {
+  position: absolute;
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.nk-paper-w {
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 4px;
+  border-bottom: 1px solid currentColor;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.nk-paper-h {
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  margin-left: 6px;
+  padding-left: 4px;
+  border-left: 1px solid currentColor;
+  writing-mode: vertical-rl;
+  text-align: center;
+}
+
+.nk-pdf-side {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--nk-border);
+}
+
+.nk-pdf-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1rem 0;
+  transition: opacity 0.4s;
+}
+
+.nk-pdf-info + .nk-pdf-info {
+  border-top: 1px solid var(--nk-border);
+}
+
+.nk-pdf-info.nk-dim {
+  opacity: 0.42;
+}
+
+.nk-pdf-info .nk-code {
+  margin: auto -1rem 0;
+}
+
+.nk-pdf-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--nk-mono);
+  font-weight: 700;
+}
+
+.nk-pdf-name i {
+  color: var(--nk-red);
+  font-size: 1.15rem;
+}
+
+.gd-homepage .nk-pdf-name a {
+  color: var(--nk-ink);
+}
+
+.nk-pdf-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.8rem;
+  margin: 0;
+}
+
+.nk-pdf > .nk-code {
+  border-top: 1px solid var(--nk-border);
+}
+
+/* ── The wide table ───────────────────────────────────────────────────────────────────────────── */
+
+.nk-wide {
+  position: relative;
+  margin: 1.6rem 0 1rem;
+  padding: 1.6rem 1rem 0.6rem;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius);
+  background: var(--nk-surface);
+  box-shadow: var(--nk-shadow);
+  overflow: hidden;
+}
+
+.nk-wide-row {
+  position: relative;
+  margin: 0 0 1rem;
+}
+
+.nk-wide-img {
+  position: relative;
+}
+
+.nk-wide-img img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.45);
+}
+
+/* (The window's edge, torn) */
+.nk-wide-cut .nk-wide-img {
+  filter: drop-shadow(3px 0 0 var(--nk-red));
+}
+
+.nk-wide-cut .nk-wide-img img {
+  border-radius: 3px 0 0 3px;
+  -webkit-mask: conic-gradient(from -135deg at right, #0000, #000 1deg 89deg, #0000 90deg) 50% / 100% 12px;
+  mask: conic-gradient(from -135deg at right, #0000, #000 1deg 89deg, #0000 90deg) 50% / 100% 12px;
+}
+
+/* (The columns past it, marked) */
+.nk-wide-whole .nk-wide-img::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--edge);
+  right: 0;
+  border-radius: 0 3px 3px 0;
+  background: repeating-linear-gradient(-45deg, var(--nk-red-soft) 0 6px, transparent 6px 12px);
+  box-shadow: inset 0 0 0 1.5px var(--nk-red-line);
+  pointer-events: none;
+}
+
+.nk-wide-row figcaption {
+  margin-top: 0.45rem;
+  color: var(--nk-muted);
+  font-size: 0.84rem;
+}
+
+.nk-wide-row figcaption b {
+  margin-right: 0.35rem;
+  color: var(--nk-ink);
+}
+
+.nk-wide-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(1rem + (100% - 2rem) * var(--edge) / 100%);
+  border-left: 2px dashed var(--nk-red);
+  pointer-events: none;
+}
+
+.nk-wide-edge span {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.35rem;
+  color: var(--nk-red);
+  font-family: var(--nk-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ── The race ─────────────────────────────────────────────────────────────────────────────────── */
+
+.nk-race {
+  margin: 1.6rem 0 1rem;
+  padding: 1rem 1.1rem 0.9rem;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius);
+  background: var(--nk-panel);
+  box-shadow: var(--nk-shadow);
+}
+
+.nk-race-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.nk-race-clock {
+  font-family: var(--nk-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.nk-race-replay,
+.nk-pipe-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 999px;
+  background: var(--nk-panel);
+  color: var(--nk-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nk-race-replay:hover,
+.nk-pipe-replay:hover {
+  border-color: var(--nk-red-line);
+}
+
+.nk-lane {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr) 6.6rem;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--nk-border);
+}
+
+.nk-lane-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.gd-homepage .nk-lane-name code {
+  padding: 0;
+  background: none;
+  color: var(--nk-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.nk-lane-name small,
+.nk-lane-time small {
+  color: var(--nk-muted);
+  font-size: 0.74rem;
+}
+
+.nk-lane-us .nk-lane-name code {
+  color: var(--nk-red);
+}
+
+/* The lane's track: the run, to scale against the slowest, with a tick at each screenshot */
+.nk-lane-track {
+  position: relative;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--nk-surface);
+  overflow: hidden;
+}
+
+.nk-lane-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--p) * var(--run, 1) * 100%);
+  background: color-mix(in srgb, var(--nk-muted) 30%, transparent);
+}
+
+.nk-lane-us .nk-lane-fill {
+  background: var(--nk-heat);
+  background-size: calc(100% / var(--p)) 100%;
+}
+
+.nk-lane-boot {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--p) * var(--w) * 100%);
+  background: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.22) 0 4px, transparent 4px 8px);
+}
+
+.nk-lane-track b {
+  position: absolute;
+  z-index: 2;
+  top: 5px;
+  bottom: 5px;
+  left: calc(var(--p) * var(--at) * 100% - 2px);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--nk-panel);
+  opacity: 0;
+  transform: scaleY(0.3);
+  transition:
+    opacity 0.15s,
+    transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.nk-lane-track b.nk-hit {
+  opacity: 0.9;
+  transform: none;
+}
+
+.nk-lane-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.3;
+}
+
+.nk-lane-time b {
+  font-family: var(--nk-mono);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nk-lane-us .nk-lane-time b {
+  color: var(--nk-red);
+}
+
+.nk-race-note {
+  margin: 0.7rem 0 0;
+  color: var(--nk-muted);
+  font-size: 0.8rem;
+}
+
+/* ── The pipe ─────────────────────────────────────────────────────────────────────────────────── */
+
+.nk-pipe {
+  margin: 1.6rem 0 1rem;
+}
+
+.nk-pipe-wire {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 0.9rem 0.8rem;
+  border-bottom: 1px solid var(--nk-border);
+}
+
+.nk-pipe-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  border: 1px solid var(--nk-border);
+  border-radius: 10px;
+  background: var(--nk-surface);
+  line-height: 1.25;
+}
+
+.nk-pipe-end b {
+  font-family: var(--nk-mono);
+  font-size: 0.92rem;
+}
+
+.nk-pipe-end small {
+  color: var(--nk-muted);
+  font-size: 0.72rem;
+}
+
+.nk-pipe-py b {
+  color: var(--nk-red);
+}
+
+.nk-pipe-end.nk-busy {
+  border-color: var(--nk-red-line);
+  box-shadow: 0 0 0 3px var(--nk-red-soft);
+}
+
+.nk-pipe-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nk-pipe-lane {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--nk-surface);
+  box-shadow: inset 0 0 0 1px var(--nk-border);
+}
+
+.nk-pipe-lane em {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.64rem;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.nk-pipe-out em {
+  bottom: 100%;
+  margin-bottom: 1px;
+}
+
+.nk-pipe-in em {
+  top: 100%;
+  margin-top: 1px;
+}
+
+/* The messages, as packets along the pipe, as long as their bytes */
+.nk-packet {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: var(--len);
+  border-radius: 5px;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+}
+
+.nk-pipe-out .nk-packet {
+  left: 0;
+  animation: nk-pass-out var(--dur, 0.7s) cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+.nk-pipe-in .nk-packet {
+  right: 0;
+  animation: nk-pass-in var(--dur, 0.7s) cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+@keyframes nk-pass-out {
+  from {
+    transform: translateX(calc(-1 * var(--len)));
+  }
+  to {
+    transform: translateX(var(--span));
+  }
+}
+
+@keyframes nk-pass-in {
+  from {
+    transform: translateX(var(--len));
+  }
+  to {
+    transform: translateX(calc(-1 * var(--span)));
+  }
+}
+
+.nk-pipe-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+
+.gd-homepage ol.nk-pipe-log {
+  height: 340px;
+  margin: 0;
+  padding: 0.3rem 0;
+  overflow-y: auto;
+  list-style: none;
+  font-family: var(--nk-mono);
+  font-size: 0.74rem;
+  scrollbar-width: thin;
+}
+
+.nk-msg {
+  display: grid;
+  grid-template-columns: 3.4rem 1rem 1.6rem minmax(0, 1fr) auto;
+  column-gap: 0.4rem;
+  padding: 0.18rem 0.8rem;
+  border-left: 3px solid transparent;
+  line-height: 1.45;
+  transition:
+    opacity 0.25s,
+    background-color 0.6s;
+}
+
+.nk-msg-t,
+.nk-msg-id,
+.nk-msg-bytes {
+  color: var(--nk-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.nk-msg-t {
+  text-align: right;
+}
+
+.nk-msg-dir {
+  font-weight: 700;
+  text-align: center;
+}
+
+.nk-msg-out .nk-msg-dir { color: var(--nk-cmd); }
+.nk-msg-in .nk-msg-dir { color: var(--nk-reply); }
+.nk-msg-event .nk-msg-dir { color: var(--nk-event); }
+
+.nk-msg-method {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.nk-msg-in .nk-msg-method {
+  color: var(--nk-muted);
+  font-weight: 400;
+}
+
+.nk-msg-event .nk-msg-method {
+  color: color-mix(in srgb, var(--nk-event) 65%, var(--nk-ink));
+  font-weight: 400;
+}
+
+.nk-msg-body {
+  grid-column: 4 / -1;
+  overflow: hidden;
+  color: var(--nk-muted);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+/* (While it plays: what hasn't come yet is faint, and what just came is lit) */
+.nk-playing .nk-msg {
+  opacity: 0.2;
+}
+
+.nk-playing .nk-msg.nk-seen {
+  opacity: 1;
+}
+
+.nk-msg.nk-now {
+  border-left-color: var(--c, var(--nk-red));
+  background: var(--nk-red-soft);
+}
+
+.nk-msg-out { --c: var(--nk-cmd); }
+.nk-msg-in { --c: var(--nk-reply); }
+.nk-msg-event { --c: var(--nk-event); }
+
+.nk-pipe-result {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1rem;
+  border-left: 1px solid var(--nk-border);
+  background:
+    repeating-conic-gradient(rgba(127, 127, 127, 0.1) 0 25%, transparent 0 50%) 0 0 / 14px 14px,
+    var(--nk-surface);
+}
+
+.nk-pipe-result img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--nk-border), 0 10px 26px -14px rgba(0, 0, 0, 0.45);
+  transition:
+    opacity 0.5s,
+    transform 0.6s cubic-bezier(0.2, 1.4, 0.4, 1),
+    filter 0.6s;
+}
+
+.nk-pipe-result span {
+  color: var(--nk-muted);
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+.gd-homepage .nk-pipe-result code {
+  font-size: 0.72rem;
+}
+
+.nk-playing .nk-pipe-result img {
+  opacity: 0.1;
+  transform: scale(0.94);
+  filter: blur(3px);
+}
+
+.nk-playing.nk-arrived .nk-pipe-result img {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+.nk-pipe-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0.85rem;
+  border-top: 1px solid var(--nk-border);
+  background: var(--nk-surface);
+  color: var(--nk-muted);
+  font-size: 0.76rem;
+}
+
+.nk-pipe-foot button {
+  flex: none;
+}
+
+/* ── The agents ───────────────────────────────────────────────────────────────────────────────── */
+
+.nk-agents {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1.6rem 0 1rem;
+}
+
+.nk-agents .nk-term {
+  margin: 0;
+}
+
+/* The MCP server: its tools beside one call and its result */
+.nk-mcp {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: start;
+}
+
+.nk-mcp > .nk-bar,
+.nk-mcp > .nk-mcp-foot {
+  grid-column: 1 / -1;
+}
+
+.gd-homepage ul.nk-tools {
+  margin: 0;
+  padding: 0.75rem 0 0.35rem 0.75rem;
+  list-style: none;
+}
+
+.nk-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.4rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 8px;
+  font-family: var(--nk-mono);
+  font-size: 0.68rem;
+}
+
+.nk-tool b {
+  margin-right: 0.3rem;
+  font-size: 0.78rem;
+}
+
+.nk-tool span {
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  background: var(--nk-surface);
+  color: var(--nk-muted);
+}
+
+.nk-tool em {
+  flex: 1 0 100%;
+  margin-top: 0.15rem;
+  color: var(--nk-muted);
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-size: 0.78rem;
+  font-style: normal;
+  line-height: 1.4;
+}
+
+.nk-tool-on {
+  border-color: var(--nk-red-line);
+  background: var(--nk-red-soft);
+}
+
+.nk-tool-on b {
+  color: var(--nk-red);
+}
+
+.nk-rpc {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem 0.75rem;
+}
+
+.nk-rpc > div {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--nk-border);
+  border-radius: 8px;
+  background: var(--nk-surface);
+}
+
+.gd-homepage .nk-rpc pre {
+  margin: 0;
+  padding: 1.3rem 0.6rem 0.55rem;
+  border: 0;
+  background: none;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gd-homepage .nk-rpc pre code {
+  padding: 0;
+  background: none;
+  color: var(--nk-ink);
+  white-space: inherit;
+}
+
+.nk-rpc-tag {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.6rem;
+  color: var(--nk-cmd);
+  font-family: var(--nk-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.nk-rpc-reply .nk-rpc-tag {
+  color: var(--nk-reply);
+}
+
+.nk-mcp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: auto;
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid var(--nk-border);
+  background: var(--nk-surface);
+}
+
+.nk-mcp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.08rem 0.45rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 999px;
+  background: var(--nk-panel);
+  font-family: var(--nk-mono);
+  font-size: 0.66rem;
+}
+
+.nk-mcp-chip i {
+  color: var(--nk-muted);
+  font-size: 0.58rem;
+  font-style: normal;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.nk-mcp-skill i {
+  color: var(--nk-red);
+}
+
+/* ── The feature cards ────────────────────────────────────────────────────────────────────────── */
+
+.nk-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 1.4rem 0 1rem;
+}
+
+.gd-homepage a.nk-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.05rem 1.1rem 1.1rem;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius);
+  background: var(--nk-panel);
+  color: var(--nk-ink);
+  text-decoration: none;
+  overflow: hidden;
+  transition:
+    transform 0.2s,
+    box-shadow 0.3s,
+    border-color 0.2s;
+}
+
+/* (On hover, a border of the slash's heat, and a slash across the corner) */
+.nk-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--nk-heat);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+
+.nk-card::after {
+  content: "";
+  position: absolute;
+  top: -20px;
+  right: 22px;
+  width: 3px;
+  height: 90px;
+  border-radius: 2px;
+  background: var(--nk-heat);
+  transform: rotate(38deg) scaleY(0);
+  transform-origin: top;
+  transition: transform 0.25s cubic-bezier(0.6, 0, 0.3, 1);
+  pointer-events: none;
+}
+
+.gd-homepage a.nk-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--nk-shadow);
+  color: var(--nk-ink);
+}
+
+.nk-card:hover::before {
+  opacity: 1;
+}
+
+.nk-card:hover::after {
+  transform: rotate(38deg) scaleY(1);
+}
+
+.nk-icon {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 0.3rem;
+  overflow: visible;
+}
+
+.nk-icon path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.2s;
+}
+
+.nk-card:hover .nk-icon path {
+  stroke: var(--nk-red);
+}
+
+.nk-card-title {
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.nk-card-text {
+  color: var(--nk-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.gd-homepage .nk-card-text code {
+  padding: 0 0.2em;
+  font-size: 0.8rem;
+}
+
+/* ── The terminals ────────────────────────────────────────────────────────────────────────────── */
+
+.nk-term {
+  margin: 1.4rem 0 1.2rem;
+  border-color: #2a2c33;
+  background: #111216;
+}
+
+.nk-term .nk-bar {
+  border-color: #2a2c33;
+  background: #191a1f;
+  color: #8b919a;
+}
+
+.nk-term .nk-file {
+  color: #c9c4bb;
+}
+
+.gd-homepage pre.nk-term-body {
+  margin: 0;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 0;
+  background: transparent;
+  color: #ece5d8;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.gd-homepage pre.nk-term-body code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  white-space: inherit;
+}
+
+.nk-line {
+  display: block;
+  min-height: 1.7em;
+}
+
+.nk-line-cmd {
+  color: #f3efe8;
+}
+
+.nk-line-py {
+  color: #9ecbff;
+}
+
+.nk-line-out {
+  color: #9aa0a9;
+}
+
+/* (The good news, in green, and the cap's red on what was written) */
+.nk-line-ok {
+  color: #7ee2b8;
+}
+
+.nk-term .nk-hot {
+  color: #ff5a6c;
+}
+
+.nk-caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.1em;
+  margin-left: 1px;
+  vertical-align: -0.18em;
+  background: #ff3048;
+  animation: nk-blink 1s steps(1) infinite;
+}
+
+@keyframes nk-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ── The configuration ────────────────────────────────────────────────────────────────────────── */
+
+.nk-env {
+  margin: 1.6rem 0 1rem;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius);
+  background: var(--nk-panel);
+  overflow: hidden;
+}
+
+.nk-env-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 1rem;
+  padding: 0.85rem 1.1rem 0.2rem;
+}
+
+.nk-env-title {
+  font-weight: 650;
+}
+
+.nk-env-note {
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.7rem;
+}
+
+.gd-homepage dl.nk-env-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.7rem 1.1rem 1rem;
+}
+
+.nk-env-grid > div {
+  position: relative;
+  padding: 0.65rem 0.8rem 0.7rem 1rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 8px;
+  background: var(--nk-surface);
+}
+
+/* (A sliver of the cap's red down each one's side) */
+.nk-env-grid > div::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, var(--nk-red), #ff8a36);
+}
+
+.gd-homepage .nk-env-grid dt {
+  margin: 0 0 0.2rem;
+}
+
+.gd-homepage .nk-env-grid dt code {
+  padding: 0;
+  background: none;
+  color: var(--nk-red);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.gd-homepage .nk-env-grid dd {
+  margin: 0;
+  padding: 0;
+  color: var(--nk-muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.nk-env-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.65rem 1.1rem;
+  border-top: 1px solid var(--nk-border);
+  background: var(--nk-surface);
+}
+
+.nk-env-foot span {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--nk-border);
+  border-radius: 999px;
+  background: var(--nk-panel);
+  font-family: var(--nk-mono);
+  font-size: 0.7rem;
+}
+
+/* ── Small screens ────────────────────────────────────────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .nk-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .nk-stat:nth-child(4) {
+    border-left: 0;
+  }
+
+  .nk-stat:nth-child(n + 4) {
+    border-top: 1px solid var(--nk-border);
+  }
+
+  .nk-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nk-mcp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gd-homepage ul.nk-tools {
+    padding-right: 0.75rem;
+  }
+
+  .nk-rpc {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 680px) {
+  .nk-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* (The loupe's labels in opposite corners, so they don't meet) */
+  .nk-loupe-label {
+    font-size: 0.62rem;
+  }
+
+  .nk-loupe-r {
+    top: 0.6rem;
+    bottom: auto;
+  }
+
+  .nk-stat:nth-child(n) {
+    border-left: 1px solid var(--nk-border);
+    border-top: 1px solid var(--nk-border);
+  }
+
+  .nk-stat:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .nk-stat:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .nk-lab-body,
+  .nk-pdf-body,
+  .nk-pipe-body,
+  .gd-homepage dl.nk-env-grid,
+  .nk-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nk-lab-out {
+    padding: 0 0.85rem 0.85rem;
+  }
+
+  .nk-pdf-side,
+  .nk-pipe-result {
+    border-left: 0;
+    border-top: 1px solid var(--nk-border);
+  }
+
+  .nk-pdf-stage {
+    --nk-letter-h: 300px;
+  }
+
+  .nk-lane {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.3rem;
+  }
+
+  .nk-lane-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .nk-pipe-wire {
+    grid-template-columns: 4.6rem minmax(0, 1fr) 4.6rem;
+  }
+
+  .nk-msg-body {
+    display: none;
+  }
+
+  .nk-pipe-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .gd-homepage section.nk-heading > h2 {
+    font-size: 1.6rem;
+  }
+}
+
+/* ── Reduced motion: everything in place, at once ─────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-homepage .gd-hero-logo {
+    opacity: 1;
+    animation: none;
+  }
+
+  .nk-rise,
+  .nk-tc {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+
+  .nk-armed .nk-eyebrow svg path {
+    stroke-dashoffset: 0;
+    transition: none;
+  }
+
+  .nk-lab-box,
+  .nk-paper,
+  .nk-paper img {
+    transition: none;
+  }
+
+  .nk-lab-box.nk-snap::after,
+  .nk-caret {
+    animation: none;
+    opacity: 0;
+  }
+}

@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="330" viewBox="0 0 960 330" role="img" aria-label="Twelve captures: a warm nokap Renderer against a fresh browser each time and chrome --screenshot">
+<title>Twelve captures: a warm nokap Renderer against a fresh browser each time and chrome --screenshot</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-variant-ligatures: none; }
+.rise { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--t, 0s) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.fade { animation: fade 0.8s ease-out var(--t, 0s) both; }
+@keyframes fade { from { opacity: 0; } }
+.pop { transform-box: fill-box; transform-origin: center; animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) var(--t, 0s) both; }
+@keyframes pop { from { transform: scale(0); } }
+.spark { opacity: 0; animation: spark var(--d, 0.7s) cubic-bezier(0.15, 0.7, 0.4, 1) var(--t, 0s) both; }
+@keyframes spark { 0% { opacity: 0; transform: none; } 1% { opacity: 1; transform: none; } 45% { opacity: 1; transform: translate(var(--mx), var(--my)); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.rs0 { animation: rs0 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs0 { 0.000% { transform: scaleX(0); opacity: 1 } 0.000% { transform: scaleX(0) } 3.329% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs1 { animation: rs1 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs1 { 0.000% { transform: scaleX(0); opacity: 1 } 3.329% { transform: scaleX(0) } 4.867% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs2 { animation: rs2 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs2 { 0.000% { transform: scaleX(0); opacity: 1 } 4.867% { transform: scaleX(0) } 6.444% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs3 { animation: rs3 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs3 { 0.000% { transform: scaleX(0); opacity: 1 } 6.444% { transform: scaleX(0) } 8.058% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs4 { animation: rs4 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs4 { 0.000% { transform: scaleX(0); opacity: 1 } 8.058% { transform: scaleX(0) } 9.645% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs5 { animation: rs5 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs5 { 0.000% { transform: scaleX(0); opacity: 1 } 9.645% { transform: scaleX(0) } 11.212% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs6 { animation: rs6 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs6 { 0.000% { transform: scaleX(0); opacity: 1 } 11.212% { transform: scaleX(0) } 12.788% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs7 { animation: rs7 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs7 { 0.000% { transform: scaleX(0); opacity: 1 } 12.788% { transform: scaleX(0) } 14.362% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs8 { animation: rs8 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs8 { 0.000% { transform: scaleX(0); opacity: 1 } 14.362% { transform: scaleX(0) } 15.947% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs9 { animation: rs9 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs9 { 0.000% { transform: scaleX(0); opacity: 1 } 15.947% { transform: scaleX(0) } 17.529% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs10 { animation: rs10 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs10 { 0.000% { transform: scaleX(0); opacity: 1 } 17.529% { transform: scaleX(0) } 19.108% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs11 { animation: rs11 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs11 { 0.000% { transform: scaleX(0); opacity: 1 } 19.108% { transform: scaleX(0) } 20.698% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs12 { animation: rs12 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs12 { 0.000% { transform: scaleX(0); opacity: 1 } 20.698% { transform: scaleX(0) } 22.264% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rt0 { animation: rt0 9.5s ease-out infinite both; }
+@keyframes rt0 { 0.000% { opacity: 0 } 22.264% { opacity: 0 } 24.896% { opacity: 1 } 94.737% { opacity: 1 } 98.947% { opacity: 0 } 100.000% { opacity: 0 } }
+.rs13 { animation: rs13 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs13 { 0.000% { transform: scaleX(0); opacity: 1 } 0.000% { transform: scaleX(0) } 5.896% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs14 { animation: rs14 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs14 { 0.000% { transform: scaleX(0); opacity: 1 } 5.896% { transform: scaleX(0) } 11.873% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs15 { animation: rs15 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs15 { 0.000% { transform: scaleX(0); opacity: 1 } 11.873% { transform: scaleX(0) } 17.661% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs16 { animation: rs16 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs16 { 0.000% { transform: scaleX(0); opacity: 1 } 17.661% { transform: scaleX(0) } 23.506% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs17 { animation: rs17 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs17 { 0.000% { transform: scaleX(0); opacity: 1 } 23.506% { transform: scaleX(0) } 29.379% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs18 { animation: rs18 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs18 { 0.000% { transform: scaleX(0); opacity: 1 } 29.379% { transform: scaleX(0) } 35.781% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs19 { animation: rs19 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs19 { 0.000% { transform: scaleX(0); opacity: 1 } 35.781% { transform: scaleX(0) } 41.824% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs20 { animation: rs20 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs20 { 0.000% { transform: scaleX(0); opacity: 1 } 41.824% { transform: scaleX(0) } 47.654% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs21 { animation: rs21 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs21 { 0.000% { transform: scaleX(0); opacity: 1 } 47.654% { transform: scaleX(0) } 53.408% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs22 { animation: rs22 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs22 { 0.000% { transform: scaleX(0); opacity: 1 } 53.408% { transform: scaleX(0) } 59.197% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs23 { animation: rs23 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs23 { 0.000% { transform: scaleX(0); opacity: 1 } 59.197% { transform: scaleX(0) } 64.989% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs24 { animation: rs24 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs24 { 0.000% { transform: scaleX(0); opacity: 1 } 64.989% { transform: scaleX(0) } 70.476% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rt1 { animation: rt1 9.5s ease-out infinite both; }
+@keyframes rt1 { 0.000% { opacity: 0 } 70.476% { opacity: 0 } 73.107% { opacity: 1 } 94.737% { opacity: 1 } 98.947% { opacity: 0 } 100.000% { opacity: 0 } }
+.rs25 { animation: rs25 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs25 { 0.000% { transform: scaleX(0); opacity: 1 } 0.000% { transform: scaleX(0) } 4.678% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs26 { animation: rs26 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs26 { 0.000% { transform: scaleX(0); opacity: 1 } 4.678% { transform: scaleX(0) } 9.407% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs27 { animation: rs27 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs27 { 0.000% { transform: scaleX(0); opacity: 1 } 9.407% { transform: scaleX(0) } 13.952% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs28 { animation: rs28 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs28 { 0.000% { transform: scaleX(0); opacity: 1 } 13.952% { transform: scaleX(0) } 18.509% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs29 { animation: rs29 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs29 { 0.000% { transform: scaleX(0); opacity: 1 } 18.509% { transform: scaleX(0) } 23.021% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs30 { animation: rs30 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs30 { 0.000% { transform: scaleX(0); opacity: 1 } 23.021% { transform: scaleX(0) } 27.743% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs31 { animation: rs31 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs31 { 0.000% { transform: scaleX(0); opacity: 1 } 27.743% { transform: scaleX(0) } 32.589% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs32 { animation: rs32 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs32 { 0.000% { transform: scaleX(0); opacity: 1 } 32.589% { transform: scaleX(0) } 37.520% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs33 { animation: rs33 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs33 { 0.000% { transform: scaleX(0); opacity: 1 } 37.520% { transform: scaleX(0) } 42.335% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs34 { animation: rs34 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs34 { 0.000% { transform: scaleX(0); opacity: 1 } 42.335% { transform: scaleX(0) } 46.765% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs35 { animation: rs35 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs35 { 0.000% { transform: scaleX(0); opacity: 1 } 46.765% { transform: scaleX(0) } 51.599% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rs36 { animation: rs36 9.5s linear infinite both; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes rs36 { 0.000% { transform: scaleX(0); opacity: 1 } 51.599% { transform: scaleX(0) } 56.597% { transform: none } 94.737% { transform: none; opacity: 1 } 98.947% { opacity: 0 } 100.000% { transform: scaleX(0); opacity: 0 } }
+.rt2 { animation: rt2 9.5s ease-out infinite both; }
+@keyframes rt2 { 0.000% { opacity: 0 } 56.597% { opacity: 0 } 59.228% { opacity: 1 } 94.737% { opacity: 1 } 98.947% { opacity: 0 } 100.000% { opacity: 0 } }
+.r-head { animation: r-head 9.5s linear infinite both; }
+@keyframes r-head { 0.000% { transform: none; opacity: 0.8 } 70.476% { transform: translateX(512px); opacity: 0.8 } 74.686% { transform: translateX(512px); opacity: 0 } 100.000% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<defs><linearGradient id="r-heat" x1="0" x2="1"><stop offset="0" stop-color="#e0142f"/><stop offset="1" stop-color="#ff8a36"/></linearGradient></defs>
+<rect x="0.5" y="0.5" width="959" height="329" rx="14" fill="#ffffff" stroke="#e4e2dd"/>
+<text x="24" y="38" font-size="15" font-weight="700" fill="#17181c">Twelve captures of the same page, in real time</text><text class="mono" x="936" y="38" text-anchor="end" font-size="11" fill="#a3a7ae">Chrome 158.0.8127.108</text>
+<text class="mono" x="24" y="84" font-size="13.5" font-weight="700" fill="#e0142f">nokap.Renderer()</text><text x="24" y="103" font-size="12" fill="#6b6f78">one browser, kept warm</text><rect x="300" y="74" width="512" height="20" rx="5" fill="#f6f5f2" stroke="#e4e2dd"/>
+<rect class="rs0" x="300.75" y="76" width="22.69" height="16" rx="3" fill="#8a0618" opacity="1"/>
+<rect class="rs1" x="324.94" y="76" width="9.67" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs2" x="336.11" y="76" width="9.96" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs3" x="347.57" y="76" width="10.22" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs4" x="359.29" y="76" width="10.03" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs5" x="370.82" y="76" width="9.88" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs6" x="382.2" y="76" width="9.96" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs7" x="393.66" y="76" width="9.93" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs8" x="405.09" y="76" width="10.02" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs9" x="416.61" y="76" width="9.99" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs10" x="428.1" y="76" width="9.97" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs11" x="439.57" y="76" width="10.05" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<rect class="rs12" x="451.12" y="76" width="9.88" height="16" rx="3" fill="url(#r-heat)" opacity="1"/>
+<text class="mono fade" style="--t:0.2s" x="312.09" y="109" text-anchor="middle" font-size="9.5" fill="#6b6f78">start</text>
+<g class="rt0"><text x="936" y="86" text-anchor="end" font-size="20" font-weight="800" fill="#e0142f">2.1 s</text><text class="mono" x="936" y="104" text-anchor="end" font-size="11" fill="#6b6f78">150 ms each</text></g>
+<text class="mono" x="24" y="152" font-size="13.5" font-weight="700" fill="#17181c">nokap.webshot() × 12</text><text x="24" y="171" font-size="12" fill="#6b6f78">a fresh browser for each</text><rect x="300" y="142" width="512" height="20" rx="5" fill="#f6f5f2" stroke="#e4e2dd"/>
+<rect class="rs13" x="300.75" y="144" width="41.33" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs14" x="343.58" y="144" width="41.92" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs15" x="387" y="144" width="40.55" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs16" x="429.06" y="144" width="40.97" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs17" x="471.52" y="144" width="41.16" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs18" x="514.19" y="144" width="45.01" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs19" x="560.7" y="144" width="42.4" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs20" x="604.6" y="144" width="40.85" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs21" x="646.95" y="144" width="40.31" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs22" x="688.76" y="144" width="40.55" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs23" x="730.81" y="144" width="40.58" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs24" x="772.89" y="144" width="38.36" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<g class="rt1"><text x="936" y="154" text-anchor="end" font-size="20" font-weight="800" fill="#17181c">6.7 s</text><text class="mono" x="936" y="172" text-anchor="end" font-size="11" fill="#6b6f78">555 ms each</text></g>
+<text class="mono" x="24" y="220" font-size="13.5" font-weight="700" fill="#17181c">chrome --screenshot × 12</text><text x="24" y="239" font-size="12" fill="#6b6f78">Chrome&#x27;s own CLI</text><rect x="300" y="210" width="512" height="20" rx="5" fill="#f6f5f2" stroke="#e4e2dd"/>
+<rect class="rs25" x="300.75" y="212" width="32.48" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs26" x="334.73" y="212" width="32.86" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs27" x="369.09" y="212" width="31.51" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs28" x="402.11" y="212" width="31.61" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs29" x="435.22" y="212" width="31.28" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs30" x="468" y="212" width="32.81" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs31" x="502.3" y="212" width="33.71" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs32" x="537.51" y="212" width="34.32" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs33" x="573.33" y="212" width="33.48" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs34" x="608.31" y="212" width="30.69" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs35" x="640.5" y="212" width="33.62" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<rect class="rs36" x="675.61" y="212" width="34.81" height="16" rx="3" fill="#a3a7ae" opacity="0.9"/>
+<g class="rt2"><text x="936" y="222" text-anchor="end" font-size="20" font-weight="800" fill="#17181c">5.4 s</text><text class="mono" x="936" y="240" text-anchor="end" font-size="11" fill="#6b6f78">449 ms each</text></g>
+<line x1="300" x2="812" y1="266" y2="266" stroke="#e4e2dd"/><line x1="300" x2="300" y1="262" y2="270" stroke="#a3a7ae"/><text class="mono" x="300" y="284" text-anchor="middle" font-size="10.5" fill="#a3a7ae">0 s</text><line x1="376.47" x2="376.47" y1="262" y2="270" stroke="#a3a7ae"/><text class="mono" x="376.47" y="284" text-anchor="middle" font-size="10.5" fill="#a3a7ae">1 s</text><line x1="452.95" x2="452.95" y1="262" y2="270" stroke="#a3a7ae"/><text class="mono" x="452.95" y="284" text-anchor="middle" font-size="10.5" fill="#a3a7ae">2 s</text><line x1="529.42" x2="529.42" y1="262" y2="270" stroke="#a3a7ae"/><text class="mono" x="529.42" y="284" text-anchor="middle" font-size="10.5" fill="#a3a7ae">3 s</text><line x1="605.89" x2="605.89" y1="262" y2="270" stroke="#a3a7ae"/><text class="mono" x="605.89" y="284" text-anchor="middle" font-size="10.5" fill="#a3a7ae">4 s</text><line x1="682.36" x2="682.36" y1="262" y2="270" stroke="#a3a7ae"/><text class="mono" x="682.36" y="284" text-anchor="middle" font-size="10.5" fill="#a3a7ae">5 s</text><line x1="758.84" x2="758.84" y1="262" y2="270" stroke="#a3a7ae"/><text class="mono" x="758.84" y="284" text-anchor="middle" font-size="10.5" fill="#a3a7ae">6 s</text>
+<line class="r-head" style="opacity:0" x1="300" x2="300" y1="62" y2="266" stroke="#e0142f" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="24" y="308" font-size="12.5" fill="#6b6f78">The warm renderer pays for Chrome's start once (316 ms) and then takes each shot in <tspan font-weight="700" fill="#17181c">150 ms</tspan>, 3.7× quicker than starting a browser for each.</text>
+</svg>
