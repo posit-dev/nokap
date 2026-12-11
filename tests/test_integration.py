@@ -178,6 +178,25 @@ class TestFromHtml:
         nokap.from_html(html, full_out)
         assert out.stat().st_size < full_out.stat().st_size
 
+    @pytest.mark.parametrize("selector", ["#target", None])
+    def test_element_pdf_on_a_tall_page_is_one_page(self, tmp_path, selector):
+        """A short element on a long page gives one page, not one per page height."""
+        html = """
+        <html><body style="margin:0">
+            <div style="height:1500px">Above</div>
+            <div id="target" style="width:300px;height:100px;background:#c00">Target</div>
+            <div style="height:1500px">Below</div>
+        </body></html>
+        """
+        out = tmp_path / "element.pdf"
+        if selector:
+            nokap.from_html(html, out, selector=selector)
+        else:
+            nokap.from_html(html, out, selector=None, cliprect=(0, 1500, 300, 100))
+        data = out.read_bytes()
+        assert b"/Count 1" in data
+        assert data.count(b"/MediaBox") == 1
+
 
 class TestGreatTables:
     """Test integration with great_tables."""
