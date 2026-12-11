@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Q3 field report</title><style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f6fa; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1e2235; }
+main { max-width: 920px; margin: 0 auto; padding: 34px 0 40px; }
+.masthead { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+.masthead .dot { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #6366f1, #06b6d4); box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35); }
+.masthead h1 { margin: 0; font-size: 25px; letter-spacing: -0.02em; }
+.masthead p { margin: 2px 0 0; color: #6b7088; font-size: 14px; }
+.masthead .pill { margin-left: auto; font-size: 13px; font-weight: 600; color: #4338ca; background: #e0e7ff; padding: 6px 12px; border-radius: 99px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+.kpi { background: #fff; border-radius: 16px; padding: 18px 20px 16px; box-shadow: 0 1px 2px rgba(20, 24, 60, 0.06), 0 8px 24px rgba(20, 24, 60, 0.06); }
+.kpi .label { font-size: 13px; color: #6b7088; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.kpi .value { font-size: 32px; font-weight: 750; letter-spacing: -0.03em; margin: 6px 0 4px; }
+.kpi .delta { font-size: 13.5px; font-weight: 650; color: #059669; }
+.kpi .delta.down { color: #dc2626; }
+.kpi svg { display: block; margin-top: 10px; }
+#chart { margin: 0 0 20px; background: #fff; border-radius: 16px; padding: 18px 22px 14px; box-shadow: 0 1px 2px rgba(20, 24, 60, 0.06), 0 8px 24px rgba(20, 24, 60, 0.06); }
+#chart figcaption { display: flex; align-items: baseline; gap: 14px; font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+#chart figcaption span { font-weight: 500; font-size: 13px; color: #6b7088; }
+#chart figcaption i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+#chart svg { display: block; width: 100%; height: auto; }
+#chart .grid { stroke: #eceef5; }
+#chart .tick { font-size: 11px; fill: #8a8fa6; }
+#chart .series-a { fill: none; stroke: #4f46e5; stroke-width: 3; stroke-linejoin: round; }
+#chart .series-b { fill: none; stroke: #06b6d4; stroke-width: 2.5; stroke-dasharray: 6 5; stroke-linejoin: round; }
+.table-card { background: #fff; border-radius: 16px; padding: 10px 14px 6px; box-shadow: 0 1px 2px rgba(20, 24, 60, 0.06), 0 8px 24px rgba(20, 24, 60, 0.06); }
+footer { margin-top: 22px; font-size: 12.5px; color: #8a8fa6; text-align: center; }
+</style></head>
+<body><main>
+<header class="masthead"><div class="dot"></div><div><h1>Q3 field report</h1><p>Acme Analytics · weekly numbers, July to December</p></div><span class="pill">Updated Monday</span></header>
+<section class="kpis"><div class="kpi"><div class="label">Revenue</div><div class="value">$4.21M</div><div class="delta">▲ 12.4% vs Q2</div><svg width="240" height="34" viewBox="0 0 240 34"><polyline points="0.0,31.0 30.0,26.3 60.0,28.7 90.0,19.3 120.0,17.0 150.0,19.3 180.0,10.0 210.0,7.7 240.0,3.0" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi"><div class="label">Active users</div><div class="value">38,410</div><div class="delta">▲ 6.1% vs Q2</div><svg width="240" height="34" viewBox="0 0 240 34"><polyline points="0.0,31.0 30.0,27.7 60.0,21.0 90.0,24.3 120.0,17.7 150.0,14.3 180.0,14.3 210.0,7.7 240.0,3.0" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi"><div class="label">Churn</div><div class="value">2.1%</div><div class="delta down">▼ 0.4 pts vs Q2</div><svg width="240" height="34" viewBox="0 0 240 34"><polyline points="0.0,3.0 30.0,7.0 60.0,7.0 90.0,15.0 120.0,19.0 150.0,19.0 180.0,23.0 210.0,27.0 240.0,31.0" fill="none" stroke="#f43f5e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></section>
+<figure id="chart"><figcaption>Weekly active users <span><i style="background:#4f46e5"></i>Web <i style="background:#06b6d4;margin-left:10px"></i>Mobile</span></figcaption><svg viewBox="0 0 860 250" width="860" height="250" role="img" aria-label="Weekly active users"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4f46e5" stop-opacity="0.28"/><stop offset="1" stop-color="#4f46e5" stop-opacity="0"/></linearGradient></defs><line x1="44" x2="852" y1="222.0" y2="222.0" class="grid"/><text x="34" y="226.0" class="tick" text-anchor="end">0k</text><line x1="44" x2="852" y1="180.4" y2="180.4" class="grid"/><text x="34" y="184.4" class="tick" text-anchor="end">1k</text><line x1="44" x2="852" y1="138.8" y2="138.8" class="grid"/><text x="34" y="142.8" class="tick" text-anchor="end">2k</text><line x1="44" x2="852" y1="97.2" y2="97.2" class="grid"/><text x="34" y="101.2" class="tick" text-anchor="end">3k</text><line x1="44" x2="852" y1="55.6" y2="55.6" class="grid"/><text x="34" y="59.6" class="tick" text-anchor="end">4k</text><line x1="44" x2="852" y1="14.0" y2="14.0" class="grid"/><text x="34" y="18.0" class="tick" text-anchor="end">5k</text><text x="44.0" y="244" class="tick" text-anchor="middle">Jul</text><text x="173.3" y="244" class="tick" text-anchor="middle">Aug</text><text x="334.9" y="244" class="tick" text-anchor="middle">Sep</text><text x="464.2" y="244" class="tick" text-anchor="middle">Oct</text><text x="593.4" y="244" class="tick" text-anchor="middle">Nov</text><text x="755.0" y="244" class="tick" text-anchor="middle">Dec</text><path d="M44.0,93.0 L76.3,75.1 L108.6,80.0 L141.0,79.0 L173.3,72.4 L205.6,87.1 L237.9,98.1 L270.2,85.4 L302.6,79.9 L334.9,80.0 L367.2,60.8 L399.5,48.6 L431.8,60.2 L464.2,62.8 L496.5,59.1 L528.8,72.8 L561.1,76.6 L593.4,57.4 L625.8,49.7 L658.1,49.1 L690.4,32.8 L722.7,28.7 L755.0,45.9 L787.4,48.7 L819.7,43.6 L852.0,52.8 L852.0,222 L44.0,222Z" fill="url(#fill)"/><path d="M44.0,130.0 L76.3,127.0 L108.6,126.9 L141.0,129.6 L173.3,133.6 L205.6,137.5 L237.9,139.7 L270.2,139.0 L302.6,135.3 L334.9,129.2 L367.2,122.2 L399.5,115.7 L431.8,111.5 L464.2,110.1 L496.5,111.7 L528.8,115.4 L561.1,119.6 L593.4,122.6 L625.8,123.2 L658.1,120.8 L690.4,115.6 L722.7,108.7 L755.0,101.8 L787.4,96.5 L819.7,93.9 L852.0,94.3" class="series-b"/><path d="M44.0,93.0 L76.3,75.1 L108.6,80.0 L141.0,79.0 L173.3,72.4 L205.6,87.1 L237.9,98.1 L270.2,85.4 L302.6,79.9 L334.9,80.0 L367.2,60.8 L399.5,48.6 L431.8,60.2 L464.2,62.8 L496.5,59.1 L528.8,72.8 L561.1,76.6 L593.4,57.4 L625.8,49.7 L658.1,49.1 L690.4,32.8 L722.7,28.7 L755.0,45.9 L787.4,48.7 L819.7,43.6 L852.0,52.8" class="series-a"/><circle cx="852.0" cy="52.8" r="5" fill="#4f46e5" stroke="#fff" stroke-width="2.5"/></svg></figure>
+<div class="table-card"><div id="cars" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>
+#cars table {
+          font-family: system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+        }
+
+#cars thead, tbody, tfoot, tr, td, th { border-style: none; }
+ tr { background-color: transparent; }
+#cars p { margin: 0; padding: 0; }
+ #cars .gt_table { display: table; border-collapse: collapse; line-height: normal; margin-left: auto; margin-right: auto; color: #333333; font-size: 16px; font-weight: normal; font-style: normal; background-color: #FFFFFF; width: auto; border-top-style: solid; border-top-width: 2px; border-top-color: #A8A8A8; border-right-style: none; border-right-width: 2px; border-right-color: #D3D3D3; border-bottom-style: solid; border-bottom-width: 2px; border-bottom-color: #A8A8A8; border-left-style: none; border-left-width: 2px; border-left-color: #D3D3D3; }
+ #cars .gt_caption { padding-top: 4px; padding-bottom: 4px; }
+ #cars .gt_title { color: #333333; font-size: 125%; font-weight: initial; padding-top: 4px; padding-bottom: 4px; padding-left: 5px; padding-right: 5px; border-bottom-color: #FFFFFF; border-bottom-width: 0; }
+ #cars .gt_subtitle { color: #333333; font-size: 85%; font-weight: initial; padding-top: 3px; padding-bottom: 5px; padding-left: 5px; padding-right: 5px; border-top-color: #FFFFFF; border-top-width: 0; }
+ #cars .gt_heading { background-color: #FFFFFF; text-align: center; border-bottom-color: #FFFFFF; border-left-style: none; border-left-width: 1px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 1px; border-right-color: #D3D3D3; }
+ #cars .gt_bottom_border { border-bottom-style: solid; border-bottom-width: 2px; border-bottom-color: #D3D3D3; }
+ #cars .gt_col_headings { border-top-style: solid; border-top-width: 2px; border-top-color: #D3D3D3; border-bottom-style: solid; border-bottom-width: 2px; border-bottom-color: #D3D3D3; border-left-style: none; border-left-width: 1px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 1px; border-right-color: #D3D3D3; }
+ #cars .gt_col_heading { color: #333333; background-color: #FFFFFF; font-size: 100%; font-weight: normal; text-transform: inherit; border-left-style: none; border-left-width: 1px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 1px; border-right-color: #D3D3D3; vertical-align: bottom; padding-top: 5px; padding-bottom: 5px; padding-left: 5px; padding-right: 5px; overflow-x: hidden; }
+ #cars .gt_column_spanner_outer { color: #333333; background-color: #FFFFFF; font-size: 100%; font-weight: normal; text-transform: inherit; padding-top: 0; padding-bottom: 0; padding-left: 4px; padding-right: 4px; }
+ #cars .gt_column_spanner_outer:first-child { padding-left: 0; }
+ #cars .gt_column_spanner_outer:last-child { padding-right: 0; }
+ #cars .gt_column_spanner { border-bottom-style: solid; border-bottom-width: 2px; border-bottom-color: #D3D3D3; vertical-align: bottom; padding-top: 5px; padding-bottom: 5px; overflow-x: hidden; display: inline-block; width: 100%; }
+ #cars .gt_spanner_row { border-bottom-style: hidden; }
+ #cars .gt_group_heading { padding-top: 8px; padding-bottom: 8px; padding-left: 5px; padding-right: 5px; color: #333333; background-color: #FFFFFF; font-size: 100%; font-weight: initial; text-transform: inherit; border-top-style: solid; border-top-width: 2px; border-top-color: #D3D3D3; border-bottom-style: solid; border-bottom-width: 2px; border-bottom-color: #D3D3D3; border-left-style: none; border-left-width: 1px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 1px; border-right-color: #D3D3D3; vertical-align: middle; text-align: left; }
+ #cars .gt_empty_group_heading { padding: 0.5px; color: #333333; background-color: #FFFFFF; font-size: 100%; font-weight: initial; border-top-style: solid; border-top-width: 2px; border-top-color: #D3D3D3; border-bottom-style: solid; border-bottom-width: 2px; border-bottom-color: #D3D3D3; vertical-align: middle; }
+ #cars .gt_from_md> :first-child { margin-top: 0; }
+ #cars .gt_from_md> :last-child { margin-bottom: 0; }
+ #cars .gt_row { padding-top: 8px; padding-bottom: 8px; padding-left: 5px; padding-right: 5px; margin: 10px; border-top-style: solid; border-top-width: 1px; border-top-color: #D3D3D3; border-left-style: none; border-left-width: 1px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 1px; border-right-color: #D3D3D3; vertical-align: middle; overflow-x: hidden; }
+ #cars .gt_stub { color: #333333; background-color: #FFFFFF; font-size: 100%; font-weight: initial; text-transform: inherit; border-right-style: solid; border-right-width: 2px; border-right-color: #D3D3D3; padding-left: 5px; padding-right: 5px; }
+ #cars .gt_indent_1 { text-indent: 5px; }
+ #cars .gt_indent_2 { text-indent: calc(5px * 2); }
+ #cars .gt_indent_3 { text-indent: calc(5px * 3); }
+ #cars .gt_indent_4 { text-indent: calc(5px * 4); }
+ #cars .gt_indent_5 { text-indent: calc(5px * 5); }
+ #cars .gt_stub_row_group { color: #333333; background-color: #FFFFFF; font-size: 100%; font-weight: initial; text-transform: inherit; border-right-style: solid; border-right-width: 2px; border-right-color: #D3D3D3; padding-left: 5px; padding-right: 5px; vertical-align: top; }
+ #cars .gt_row_group_first td { border-top-width: 2px; }
+ #cars .gt_row_group_first th { border-top-width: 2px; }
+ #cars .gt_striped { color: #333333; background-color: #F4F4F4; }
+ #cars .gt_table_body { border-top-style: solid; border-top-width: 2px; border-top-color: #D3D3D3; border-bottom-style: solid; border-bottom-width: 2px; border-bottom-color: #D3D3D3; }
+ #cars .gt_summary_row { color: #333333; background-color: #FFFFFF; text-transform: inherit; padding-top: 8px; padding-bottom: 8px; padding-left: 5px; padding-right: 5px; }
+ #cars .gt_first_summary_row { border-top-style: solid; border-top-width: 2px; border-top-color: #D3D3D3; }
+ #cars .gt_last_summary_row_top { border-bottom-style: solid; border-bottom-width: 2px; border-bottom-color: #D3D3D3; }
+ #cars .gt_grand_summary_row { color: #333333; background-color: #FFFFFF; text-transform: inherit; padding-top: 8px; padding-bottom: 8px; padding-left: 5px; padding-right: 5px; }
+ #cars .gt_first_grand_summary_row_bottom { border-top-style: double; border-top-width: 6px; border-top-color: #D3D3D3; }
+ #cars .gt_last_grand_summary_row_top { border-bottom-style: double; border-bottom-width: 6px; border-bottom-color: #D3D3D3; }
+ #cars .gt_sourcenotes { color: #333333; background-color: #FFFFFF; border-bottom-style: none; border-bottom-width: 2px; border-bottom-color: #D3D3D3; border-left-style: none; border-left-width: 2px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 2px; border-right-color: #D3D3D3; }
+ #cars .gt_sourcenote { font-size: 90%; padding-top: 4px; padding-bottom: 4px; padding-left: 5px; padding-right: 5px; text-align: left; }
+ #cars .gt_left { text-align: left; }
+ #cars .gt_center { text-align: center; }
+ #cars .gt_right { text-align: right; font-variant-numeric: tabular-nums; }
+ #cars .gt_font_normal { font-weight: normal; }
+ #cars .gt_font_bold { font-weight: bold; }
+ #cars .gt_font_italic { font-style: italic; }
+ #cars .gt_super { font-size: 65%; }
+ #cars .gt_footnotes { color: font-color(#FFFFFF); background-color: #FFFFFF; border-bottom-style: none; border-bottom-width: 2px; border-bottom-color: #D3D3D3; border-left-style: none; border-left-width: 2px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 2px; border-right-color: #D3D3D3; }
+ #cars .gt_footnote { margin: 0px; font-size: 90%; padding-top: 4px; padding-bottom: 4px; padding-left: 5px; padding-right: 5px; }
+ #cars .gt_sourcenotes { color: #333333; background-color: #FFFFFF; border-bottom-style: none; border-bottom-width: 2px; border-bottom-color: #D3D3D3; border-left-style: none; border-left-width: 2px; border-left-color: #D3D3D3; border-right-style: none; border-right-width: 2px; border-right-color: #D3D3D3; }
+ #cars .gt_sourcenote { font-size: 90%; padding-top: 4px; padding-bottom: 4px; padding-left: 5px; padding-right: 5px; text-align: left; }
+ #cars .gt_footnote_marks { font-size: 75%; vertical-align: 0.4em; position: initial; }
+ #cars .gt_asterisk { font-size: 100%; vertical-align: 0; }
+ 
+</style>
+<table class="gt_table" aria-labelledby="cars-title" aria-describedby="cars-subtitle" data-quarto-disable-processing="false" data-quarto-bootstrap="false">
+<thead>
+
+  <tr class="gt_heading">
+    <td colspan="6" class="gt_heading gt_title gt_font_normal" id="cars-title">The six most powerful cars</td>
+  </tr>
+  <tr class="gt_heading">
+    <td colspan="6" class="gt_heading gt_subtitle gt_font_normal gt_bottom_border" id="cars-subtitle">From Great Tables&#x27; gtcars dataset</td>
+  </tr>
+<tr class="gt_col_headings">
+  <th class="gt_col_heading gt_columns_bottom_border gt_left" rowspan="1" colspan="1" scope="col" id="cars-mfr">Make</th>
+  <th class="gt_col_heading gt_columns_bottom_border gt_left" rowspan="1" colspan="1" scope="col" id="cars-model">Model</th>
+  <th class="gt_col_heading gt_columns_bottom_border gt_right" rowspan="1" colspan="1" scope="col" id="cars-year">Year</th>
+  <th class="gt_col_heading gt_columns_bottom_border gt_right" rowspan="1" colspan="1" scope="col" id="cars-hp">Horsepower</th>
+  <th class="gt_col_heading gt_columns_bottom_border gt_right" rowspan="1" colspan="1" scope="col" id="cars-mpg_h">Highway MPG</th>
+  <th class="gt_col_heading gt_columns_bottom_border gt_right" rowspan="1" colspan="1" scope="col" id="cars-msrp">MSRP</th>
+</tr>
+</thead>
+<tbody class="gt_table_body">
+  <tr>
+    <td headers="cars-mfr" class="gt_row gt_left">Ferrari</td>
+    <td style="font-weight: bold;" headers="cars-model" class="gt_row gt_left">LaFerrari</td>
+    <td headers="cars-year" class="gt_row gt_right">2015</td>
+    <td style="color: #FFFFFF; background-color: #6366f1;" headers="cars-hp" class="gt_row gt_right">949</td>
+    <td headers="cars-mpg_h" class="gt_row gt_right">16.0</td>
+    <td headers="cars-msrp" class="gt_row gt_right">$1,416,362</td>
+  </tr>
+  <tr>
+    <td headers="cars-mfr" class="gt_row gt_left">Ferrari</td>
+    <td style="font-weight: bold;" headers="cars-model" class="gt_row gt_left">F12Berlinetta</td>
+    <td headers="cars-year" class="gt_row gt_right">2015</td>
+    <td style="color: #000000; background-color: #cfcbfc;" headers="cars-hp" class="gt_row gt_right">731</td>
+    <td headers="cars-mpg_h" class="gt_row gt_right">16.0</td>
+    <td headers="cars-msrp" class="gt_row gt_right">$319,995</td>
+  </tr>
+  <tr>
+    <td headers="cars-mfr" class="gt_row gt_left">Lamborghini</td>
+    <td style="font-weight: bold;" headers="cars-model" class="gt_row gt_left">Aventador</td>
+    <td headers="cars-year" class="gt_row gt_right">2015</td>
+    <td style="color: #000000; background-color: #dbdafd;" headers="cars-hp" class="gt_row gt_right">700</td>
+    <td headers="cars-mpg_h" class="gt_row gt_right">18.0</td>
+    <td headers="cars-msrp" class="gt_row gt_right">$397,500</td>
+  </tr>
+  <tr>
+    <td headers="cars-mfr" class="gt_row gt_left">Ferrari</td>
+    <td style="font-weight: bold;" headers="cars-model" class="gt_row gt_left">GTC4Lusso</td>
+    <td headers="cars-year" class="gt_row gt_right">2017</td>
+    <td style="color: #000000; background-color: #e3e4fe;" headers="cars-hp" class="gt_row gt_right">680</td>
+    <td headers="cars-mpg_h" class="gt_row gt_right">17.0</td>
+    <td headers="cars-msrp" class="gt_row gt_right">$298,000</td>
+  </tr>
+  <tr>
+    <td headers="cars-mfr" class="gt_row gt_left">Ferrari</td>
+    <td style="font-weight: bold;" headers="cars-model" class="gt_row gt_left">488 GTB</td>
+    <td headers="cars-year" class="gt_row gt_right">2016</td>
+    <td style="color: #000000; background-color: #ebeeff;" headers="cars-hp" class="gt_row gt_right">661</td>
+    <td headers="cars-mpg_h" class="gt_row gt_right">22.0</td>
+    <td headers="cars-msrp" class="gt_row gt_right">$245,400</td>
+  </tr>
+  <tr>
+    <td headers="cars-mfr" class="gt_row gt_left">Ferrari</td>
+    <td style="font-weight: bold;" headers="cars-model" class="gt_row gt_left">FF</td>
+    <td headers="cars-year" class="gt_row gt_right">2015</td>
+    <td style="color: #000000; background-color: #eef2ff;" headers="cars-hp" class="gt_row gt_right">652</td>
+    <td headers="cars-mpg_h" class="gt_row gt_right">16.0</td>
+    <td headers="cars-msrp" class="gt_row gt_right">$295,000</td>
+  </tr>
+</tbody>
+<tfoot><tr class="gt_sourcenotes"><td class="gt_sourcenote" colspan="6"><span class="gt_from_md">Prices are the 2017 MSRP in US dollars.</span></td></tr></tfoot>
+</table>
+
+</div>
+</div>
+<footer>A demo page for the nokap homepage, made by scripts/homepage_captures.py</footer>
+</main></body></html>

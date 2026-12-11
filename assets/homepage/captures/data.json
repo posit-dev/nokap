@@ -1,0 +1,952 @@
+{
+ "viewport": [
+  992,
+  744
+ ],
+ "nokap": "0.1.1.dev47+g0273091da",
+ "chrome": "Chrome/158.0.8127.108",
+ "transport": "pipe",
+ "page": [
+  992,
+  1059
+ ],
+ "boxes": {
+  ".kpis": [
+   36,
+   108,
+   920,
+   158
+  ],
+  ".kpi:nth-child(2)": [
+   348,
+   108,
+   296,
+   158
+  ],
+  "#chart": [
+   36,
+   286,
+   920,
+   312.6
+  ],
+  "#cars table": [
+   211.8,
+   638.6,
+   568.4,
+   327
+  ],
+  ".kpis, #chart": [
+   36,
+   108,
+   920,
+   490.6
+  ]
+ },
+ "page_shot": {
+  "file": "page.webp",
+  "w": 1984,
+  "h": 2117,
+  "bytes": 105246
+ },
+ "lab": {
+  ".kpis|0": {
+   "file": "kpis-e0.webp",
+   "sizes": {
+    "1": {
+     "w": 920,
+     "h": 158,
+     "bytes": 19582,
+     "ms": 138.7
+    },
+    "2": {
+     "w": 1840,
+     "h": 316,
+     "bytes": 41916,
+     "ms": 136.7
+    },
+    "3": {
+     "w": 2760,
+     "h": 474,
+     "bytes": 63563,
+     "ms": 157.9
+    }
+   }
+  },
+  ".kpis|16": {
+   "file": "kpis-e16.webp",
+   "sizes": {
+    "1": {
+     "w": 952,
+     "h": 190,
+     "bytes": 21859,
+     "ms": 100.3
+    },
+    "2": {
+     "w": 1904,
+     "h": 380,
+     "bytes": 46816,
+     "ms": 105.2
+    },
+    "3": {
+     "w": 2856,
+     "h": 570,
+     "bytes": 72009,
+     "ms": 127.8
+    }
+   }
+  },
+  ".kpi:nth-child(2)|0": {
+   "file": "kpi-nth-child-2-e0.webp",
+   "sizes": {
+    "1": {
+     "w": 296,
+     "h": 158,
+     "bytes": 8053,
+     "ms": 102.4
+    },
+    "2": {
+     "w": 592,
+     "h": 316,
+     "bytes": 17206,
+     "ms": 101.6
+    },
+    "3": {
+     "w": 888,
+     "h": 474,
+     "bytes": 26079,
+     "ms": 104.0
+    }
+   }
+  },
+  ".kpi:nth-child(2)|16": {
+   "file": "kpi-nth-child-2-e16.webp",
+   "sizes": {
+    "1": {
+     "w": 328,
+     "h": 190,
+     "bytes": 9443,
+     "ms": 130.0
+    },
+    "2": {
+     "w": 656,
+     "h": 380,
+     "bytes": 20597,
+     "ms": 140.4
+    },
+    "3": {
+     "w": 984,
+     "h": 570,
+     "bytes": 31633,
+     "ms": 154.8
+    }
+   }
+  },
+  "#chart|0": {
+   "file": "chart-e0.webp",
+   "sizes": {
+    "1": {
+     "w": 920,
+     "h": 313,
+     "bytes": 27187,
+     "ms": 109.7
+    },
+    "2": {
+     "w": 1840,
+     "h": 625,
+     "bytes": 62675,
+     "ms": 114.6
+    },
+    "3": {
+     "w": 2760,
+     "h": 938,
+     "bytes": 102213,
+     "ms": 163.6
+    }
+   }
+  },
+  "#chart|16": {
+   "file": "chart-e16.webp",
+   "sizes": {
+    "1": {
+     "w": 952,
+     "h": 345,
+     "bytes": 29555,
+     "ms": 109.1
+    },
+    "2": {
+     "w": 1904,
+     "h": 689,
+     "bytes": 69155,
+     "ms": 114.5
+    },
+    "3": {
+     "w": 2856,
+     "h": 1034,
+     "bytes": 113131,
+     "ms": 168.7
+    }
+   }
+  },
+  "#cars table|0": {
+   "file": "cars-table-e0.webp",
+   "sizes": {
+    "1": {
+     "w": 568,
+     "h": 327,
+     "bytes": 43861,
+     "ms": 144.6
+    },
+    "2": {
+     "w": 1137,
+     "h": 654,
+     "bytes": 99586,
+     "ms": 162.4
+    },
+    "3": {
+     "w": 1705,
+     "h": 981,
+     "bytes": 160206,
+     "ms": 164.9
+    }
+   }
+  },
+  "#cars table|16": {
+   "file": "cars-table-e16.webp",
+   "sizes": {
+    "1": {
+     "w": 600,
+     "h": 359,
+     "bytes": 44455,
+     "ms": 110.0
+    },
+    "2": {
+     "w": 1201,
+     "h": 718,
+     "bytes": 101131,
+     "ms": 109.3
+    },
+    "3": {
+     "w": 1801,
+     "h": 1077,
+     "bytes": 162646,
+     "ms": 131.8
+    }
+   }
+  },
+  ".kpis, #chart|0": {
+   "file": "kpis-chart-e0.webp",
+   "sizes": {
+    "1": {
+     "w": 920,
+     "h": 491,
+     "bytes": 47840,
+     "ms": 116.2
+    },
+    "2": {
+     "w": 1840,
+     "h": 981,
+     "bytes": 106975,
+     "ms": 138.7
+    },
+    "3": {
+     "w": 2760,
+     "h": 1472,
+     "bytes": 170274,
+     "ms": 189.0
+    }
+   }
+  },
+  ".kpis, #chart|16": {
+   "file": "kpis-chart-e16.webp",
+   "sizes": {
+    "1": {
+     "w": 952,
+     "h": 523,
+     "bytes": 50920,
+     "ms": 124.7
+    },
+    "2": {
+     "w": 1904,
+     "h": 1045,
+     "bytes": 114628,
+     "ms": 137.8
+    },
+    "3": {
+     "w": 2856,
+     "h": 1568,
+     "bytes": 182435,
+     "ms": 160.4
+    }
+   }
+  }
+ },
+ "loupe": {
+  "clip": [
+   364,
+   148,
+   120,
+   66
+  ],
+  "z1": {
+   "w": 120,
+   "h": 66,
+   "bytes": 4117
+  },
+  "z3": {
+   "w": 360,
+   "h": 198,
+   "bytes": 12903
+  }
+ },
+ "pdf": {
+  "page": {
+   "file": "report.pdf",
+   "pages": 1,
+   "size": [
+    612.0,
+    792.0
+   ],
+   "bytes": 393769,
+   "thumb": "report-pdf.webp"
+  },
+  "element": {
+   "file": "cars.pdf",
+   "pages": 1,
+   "size": [
+    426.96,
+    246.0
+   ],
+   "bytes": 121742,
+   "selector": "#cars table",
+   "thumb": "cars-pdf.webp"
+  }
+ },
+ "wide": {
+  "page": {
+   "w": 1984,
+   "h": 1036,
+   "bytes": 92082
+  },
+  "table": {
+   "w": 2210,
+   "h": 744,
+   "bytes": 96224
+  },
+  "png": {
+   "w": 1105,
+   "h": 372,
+   "bytes": 83395
+  }
+ },
+ "gt": {
+  "png": {
+   "w": 1157,
+   "h": 674,
+   "bytes": 100118,
+   "ms": 713.1
+  },
+  "pdf": {
+   "file": "gt-cars.pdf",
+   "pages": 1,
+   "size": [
+    433.92,
+    252.96
+   ],
+   "bytes": 121610
+  }
+ },
+ "pipe": {
+  "selector": "#chart",
+  "messages": [
+   {
+    "dir": "out",
+    "id": 2,
+    "method": "Target.createTarget",
+    "params": {
+     "url": "about:blank"
+    },
+    "t": 0.29,
+    "bytes": 94
+   },
+   {
+    "dir": "in",
+    "id": 2,
+    "result": {
+     "targetId": "91774A7B06FC6CE806B43762A0DC8A55"
+    },
+    "t": 18.44,
+    "bytes": 70,
+    "method": "Target.createTarget"
+   },
+   {
+    "dir": "out",
+    "id": 3,
+    "method": "Target.attachToTarget",
+    "params": {
+     "targetId": "91774A7B06FC6CE806B43762A0DC8A55",
+     "flatten": true
+    },
+    "t": 18.55,
+    "bytes": 139
+   },
+   {
+    "dir": "event",
+    "method": "Target.attachedToTarget",
+    "params": {
+     "targetInfo": {
+      "targetId": "91774A7B06FC6CE806B43762A0DC8A55",
+      "type": "page",
+      "title": "about:blank",
+      "url": "about:blank",
+      "attached": true,
+      "canAccessOpener": false,
+      "browserContextId": "56E4FCDA8DF9D504DD186EBD48D13509"
+     },
+     "waitingForDebugger": false
+    },
+    "t": 23.75,
+    "bytes": 354
+   },
+   {
+    "dir": "in",
+    "id": 3,
+    "result": {},
+    "t": 23.86,
+    "bytes": 71,
+    "method": "Target.attachToTarget"
+   },
+   {
+    "dir": "out",
+    "id": 4,
+    "method": "Page.enable",
+    "params": {},
+    "t": 23.92,
+    "bytes": 98
+   },
+   {
+    "dir": "in",
+    "id": 4,
+    "result": {},
+    "t": 25.13,
+    "bytes": 73,
+    "method": "Page.enable"
+   },
+   {
+    "dir": "out",
+    "id": 5,
+    "method": "DOM.enable",
+    "params": {},
+    "t": 25.22,
+    "bytes": 97
+   },
+   {
+    "dir": "in",
+    "id": 5,
+    "result": {},
+    "t": 43.52,
+    "bytes": 73,
+    "method": "DOM.enable"
+   },
+   {
+    "dir": "out",
+    "id": 6,
+    "method": "Runtime.enable",
+    "params": {},
+    "t": 43.58,
+    "bytes": 101
+   },
+   {
+    "dir": "event",
+    "method": "Runtime.executionContextCreated",
+    "params": {
+     "context": {
+      "id": 1,
+      "origin": "://",
+      "name": "",
+      "uniqueId": "-6073984422063825592.5649990730764323895",
+      "auxData": {
+       "isDefault": true,
+       "type": "default",
+       "frameId": "91774A7B06FC6CE806B43762A0DC8A55"
+      }
+     }
+    },
+    "t": 43.74,
+    "bytes": 312
+   },
+   {
+    "dir": "in",
+    "id": 6,
+    "result": {},
+    "t": 43.78,
+    "bytes": 73,
+    "method": "Runtime.enable"
+   },
+   {
+    "dir": "out",
+    "id": 7,
+    "method": "Emulation.setDeviceMetricsOverride",
+    "params": {
+     "width": 992,
+     "height": 744,
+     "deviceScaleFactor": 1.0,
+     "mobile": false
+    },
+    "t": 43.8,
+    "bytes": 191
+   },
+   {
+    "dir": "event",
+    "method": "Page.frameResized",
+    "params": {},
+    "t": 44.08,
+    "bytes": 95
+   },
+   {
+    "dir": "in",
+    "id": 7,
+    "result": {},
+    "t": 44.13,
+    "bytes": 73,
+    "method": "Emulation.setDeviceMetricsOverride"
+   },
+   {
+    "dir": "out",
+    "id": 8,
+    "method": "Page.navigate",
+    "params": {
+     "url": "file:///…/report.html"
+    },
+    "t": 44.16,
+    "bytes": 186
+   },
+   {
+    "dir": "event",
+    "method": "Page.frameStartedNavigating",
+    "params": {
+     "frameId": "91774A7B06FC6CE806B43762A0DC8A55",
+     "url": "file:///…/report.html",
+     "loaderId": "5B448DCF150BB6A602C6BA7FACF0F876",
+     "navigationType": "differentDocument"
+    },
+    "t": 44.98,
+    "bytes": 325
+   },
+   {
+    "dir": "event",
+    "method": "Page.frameStartedLoading",
+    "params": {
+     "frameId": "91774A7B06FC6CE806B43762A0DC8A55"
+    },
+    "t": 45.27,
+    "bytes": 147
+   },
+   {
+    "dir": "in",
+    "id": 8,
+    "result": {
+     "frameId": "91774A7B06FC6CE806B43762A0DC8A55",
+     "loaderId": "5B448DCF150BB6A602C6BA7FACF0F876",
+     "isDownload": false
+    },
+    "t": 49.11,
+    "bytes": 187,
+    "method": "Page.navigate"
+   },
+   {
+    "dir": "event",
+    "method": "Runtime.executionContextsCleared",
+    "params": {},
+    "t": 49.55,
+    "bytes": 110
+   },
+   {
+    "dir": "event",
+    "method": "Runtime.executionContextsCleared",
+    "params": {},
+    "t": 51.74,
+    "bytes": 110
+   },
+   {
+    "dir": "event",
+    "method": "Page.frameNavigated",
+    "params": {
+     "frame": {
+      "id": "91774A7B06FC6CE806B43762A0DC8A55",
+      "loaderId": "5B448DCF150BB6A602C6BA7FACF0F876",
+      "url": "file:///…/report.html",
+      "domainAndRegistry": "",
+      "securityOrigin": "file://",
+      "securityOriginDetails": {
+       "isLocalhost": false
+      },
+      "mimeType": "text/html",
+      "adFrameStatus": {
+       "adFrameType": "none"
+      },
+      "secureContextType": "Secure",
+      "crossOriginIsolatedContextType": "NotIsolated",
+      "gatedAPIFeatures": []
+     },
+     "type": "Navigation"
+    },
+    "t": 51.85,
+    "bytes": 580
+   },
+   {
+    "dir": "event",
+    "method": "DOM.documentUpdated",
+    "params": {},
+    "t": 54.06,
+    "bytes": 97
+   },
+   {
+    "dir": "event",
+    "method": "Runtime.executionContextCreated",
+    "params": {
+     "context": {
+      "id": 2,
+      "origin": "file://",
+      "name": "",
+      "uniqueId": "-1338472690368042445.-9135223454125418746",
+      "auxData": {
+       "isDefault": true,
+       "type": "default",
+       "frameId": "91774A7B06FC6CE806B43762A0DC8A55"
+      }
+     }
+    },
+    "t": 54.08,
+    "bytes": 317
+   },
+   {
+    "dir": "event",
+    "method": "DOM.documentUpdated",
+    "params": {},
+    "t": 54.23,
+    "bytes": 97
+   },
+   {
+    "dir": "event",
+    "method": "Page.domContentEventFired",
+    "params": {
+     "timestamp": 317047.109302
+    },
+    "t": 54.29,
+    "bytes": 129
+   },
+   {
+    "dir": "event",
+    "method": "Page.loadEventFired",
+    "params": {
+     "timestamp": 317047.10996
+    },
+    "t": 61.26,
+    "bytes": 122
+   },
+   {
+    "dir": "event",
+    "method": "Page.frameStoppedLoading",
+    "params": {
+     "frameId": "91774A7B06FC6CE806B43762A0DC8A55"
+    },
+    "t": 62.22,
+    "bytes": 147
+   },
+   {
+    "dir": "out",
+    "id": 9,
+    "method": "Runtime.evaluate",
+    "params": {
+     "expression": "\n        (() => {\n            const el = document.querySelec…       })()\n        ",
+     "returnByValue": true
+    },
+    "t": 104.4,
+    "bytes": 500
+   },
+   {
+    "dir": "in",
+    "id": 9,
+    "result": {
+     "result": {
+      "type": "object",
+      "value": {
+       "x": 36,
+       "y": 286,
+       "width": 920,
+       "height": 312.640625
+      }
+     }
+    },
+    "t": 105.06,
+    "bytes": 167,
+    "method": "Runtime.evaluate"
+   },
+   {
+    "dir": "out",
+    "id": 10,
+    "method": "Runtime.evaluate",
+    "params": {
+     "expression": "\n        (() => {\n            const el = document.querySelec…       })()\n        ",
+     "returnByValue": true
+    },
+    "t": 105.1,
+    "bytes": 500
+   },
+   {
+    "dir": "in",
+    "id": 10,
+    "result": {
+     "result": {
+      "type": "object",
+      "value": {
+       "x": 36,
+       "y": 286,
+       "width": 920,
+       "height": 312.640625
+      }
+     }
+    },
+    "t": 105.24,
+    "bytes": 168,
+    "method": "Runtime.evaluate"
+   },
+   {
+    "dir": "out",
+    "id": 11,
+    "method": "Page.captureScreenshot",
+    "params": {
+     "format": "png",
+     "captureBeyondViewport": true,
+     "clip": {
+      "x": 36,
+      "y": 286,
+      "width": 920,
+      "height": 312.640625,
+      "scale": 1.0
+     }
+    },
+    "t": 105.28,
+    "bytes": 234
+   },
+   {
+    "dir": "event",
+    "method": "Page.frameResized",
+    "params": {},
+    "t": 106.36,
+    "bytes": 95
+   },
+   {
+    "dir": "event",
+    "method": "Page.frameResized",
+    "params": {},
+    "t": 106.43,
+    "bytes": 95
+   },
+   {
+    "dir": "in",
+    "id": 11,
+    "result": {
+     "data": "<26.6 KB of base64 PNG>"
+    },
+    "t": 137.27,
+    "bytes": 36336,
+    "method": "Page.captureScreenshot"
+   },
+   {
+    "dir": "out",
+    "id": 12,
+    "method": "Target.closeTarget",
+    "params": {
+     "targetId": "91774A7B06FC6CE806B43762A0DC8A55"
+    },
+    "t": 137.73,
+    "bytes": 119
+   },
+   {
+    "dir": "in",
+    "id": 12,
+    "result": {
+     "success": true
+    },
+    "t": 137.83,
+    "bytes": 40,
+    "method": "Target.closeTarget"
+   }
+  ],
+  "ms": 137.9,
+  "bytes": 42722,
+  "commands": 11,
+  "events": 16,
+  "capture": {
+   "w": 920,
+   "h": 313,
+   "bytes": 27187
+  }
+ },
+ "bench": {
+  "runs": 12,
+  "chrome": "Google Chrome",
+  "renderer": {
+   "median": 149.9,
+   "times": [
+    146.1,
+    149.8,
+    153.3,
+    150.8,
+    148.8,
+    149.8,
+    149.5,
+    150.6,
+    150.3,
+    150.0,
+    151.0,
+    148.8
+   ],
+   "startup": 316.3
+  },
+  "fresh": {
+   "median": 554.6,
+   "times": [
+    560.1,
+    567.8,
+    549.9,
+    555.3,
+    557.9,
+    608.2,
+    574.1,
+    553.8,
+    546.7,
+    549.9,
+    550.3,
+    521.2
+   ]
+  },
+  "chrome_cli": {
+   "median": 448.9,
+   "times": [
+    444.4,
+    449.3,
+    431.7,
+    433.0,
+    428.6,
+    448.6,
+    460.4,
+    468.4,
+    457.4,
+    420.9,
+    459.2,
+    474.8
+   ]
+  }
+ },
+ "cli": {
+  "doctor": "nokap doctor\n========================================\nnokap version: 0.1.1.dev47+g0273091da\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\n1. Finding Chrome... OK (0ms)\n   Path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\n   Type: full browser\n2. Launching headless Chrome... OK (300ms)\n   Transport: pipe\n3. Test capture (HTML → PNG)... OK (227ms, 8.6 KB)\n4. Test capture (HTML → element PDF)... OK (531ms, 7.2 KB)\n\nAll checks passed.\n",
+  "info": "nokap version: 0.1.1.dev47+g0273091da\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\nBrowser found: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\nBrowser type: full browser\nBrowser version: Google Chrome 158.0.8127.108\n",
+  "batch": "  [1/4] report.html → out/kpis.png ... OK\n  [2/4] report.html → out/chart.webp ... OK\n  [3/4] report.html → out/cars.pdf ... OK\n  [4/4] (html string) → out/hello.png ... OK\n\nDone: 4/4 succeeded.\n",
+  "batch_ms": 1986,
+  "webshot": "chart.png\n",
+  "webshot_ms": 903,
+  "manifest": [
+   {
+    "url": "report.html",
+    "file": "kpis.png",
+    "selector": ".kpis",
+    "zoom": 2
+   },
+   {
+    "url": "report.html",
+    "file": "chart.webp",
+    "selector": "#chart"
+   },
+   {
+    "url": "report.html",
+    "file": "cars.pdf",
+    "selector": "#cars table"
+   },
+   {
+    "html": "<h1 style='font:700 40px system-ui'>Hello, batch</h1>",
+    "file": "hello.png",
+    "selector": "h1"
+   }
+  ]
+ },
+ "mcp": {
+  "tools": [
+   {
+    "name": "screenshot_url",
+    "description": "Capture a screenshot of a web page or local HTML file. Returns the screenshot as a base64-encoded image and saves it to disk. Supports targeting specific elements via CSS selectors, viewport configuration, and zoom for high-DPI output.",
+    "params": [
+     "url",
+     "file",
+     "selector",
+     "vwidth",
+     "vheight",
+     "zoom",
+     "expand",
+     "delay"
+    ]
+   },
+   {
+    "name": "screenshot_html",
+    "description": "Capture a screenshot from a raw HTML string. Renders the HTML in a headless browser and captures the result. Ideal for converting generated HTML (from Great Tables, Plotly, custom templates) to images. Returns the file path of the saved image.",
+    "params": [
+     "html",
+     "file",
+     "selector",
+     "vwidth",
+     "vheight",
+     "zoom",
+     "expand",
+     "delay"
+    ]
+   },
+   {
+    "name": "generate_pdf",
+    "description": "Generate a PDF from a URL, local file, or raw HTML string. Supports full-page PDFs with standard paper sizes and element-bounded PDFs sized exactly to a selected element. Element-bounded PDFs preserve selectable text.",
+    "params": [
+     "source",
+     "file",
+     "selector",
+     "page_size",
+     "landscape",
+     "margins",
+     "print_background",
+     "expand",
+     "vwidth",
+     "delay"
+    ]
+   },
+   {
+    "name": "doctor",
+    "description": "Check system readiness for captures. Verifies Chrome/Chromium is installed and accessible, reports the browser path and version, and performs a test capture to confirm everything works.",
+    "params": []
+   }
+  ],
+  "prompts": [
+   "capture_strategy",
+   "batch_capture"
+  ],
+  "resources": [
+   "nokap://capabilities"
+  ],
+  "call": {
+   "tool": "screenshot_html",
+   "arguments": {
+    "html": "<h1 style='font:700 48px system-ui;margin:24px'>Hello from an agent</h1>",
+    "file": "hello.png",
+    "selector": "h1",
+    "zoom": 2
+   },
+   "reply": {
+    "status": "success",
+    "file": "hello.png",
+    "selector": "h1",
+    "dimensions": "992x744",
+    "zoom": 2
+   }
+  }
+ },
+ "tests": 215,
+ "made": "2026-12-10"
+}
