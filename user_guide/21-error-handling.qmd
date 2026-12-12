@@ -18,8 +18,9 @@ NokapError
 ├── ChromeStartError      # Chrome failed to start
 ├── ConnectionError_      # CDP connection failed
 ├── NavigationError       # Page navigation failed
-├── PageLoadTimeout       # Page didn't load in time
-├── SelectorError         # CSS selector matched nothing
+├── PageLoadTimeout       # Page didn't load, or a wait didn't hold, in time
+├── SelectorError         # CSS selector matched nothing, or nothing with a size
+├── CaptureProblemError   # strict=True and the capture has a problem
 └── CDPError              # Chrome DevTools Protocol error
 ```
 
@@ -90,21 +91,24 @@ except NavigationError as e:
 
 ### PageLoadTimeout
 
-Raised when a page doesn't finish loading within the timeout period:
+Raised when a page doesn't finish loading, or a wait condition (`wait_for`, `wait_js` or `wait_until="networkidle"`) doesn't hold, within `timeout`. The message, and the `condition` attribute, say which one it was:
 
 ```{python}
 #| eval: false
 from nokap import PageLoadTimeout
 
 try:
-    nokap.webshot("https://slow-site.example.com", "out.png")
+    nokap.webshot("dashboard.html", "out.png", wait_for="#chart svg", timeout=10)
 except PageLoadTimeout as e:
-    print(f"Timed out after {e.timeout}s loading: {e.url}")
+    print(e.condition)  # "wait_for='#chart svg' to match a visible element (nothing matches it)"
+    print(e.timeout, e.url)
 ```
+
+**Fix:** Check the condition: a typo in the selector, a flag the page never sets, or a request that never finishes (the message lists the requests still open). If the page is just slow, raise `timeout`. See [Waiting for the Page](10-screenshots.qmd#waiting-for-the-page).
 
 ### SelectorError
 
-Raised when a CSS selector matches no elements on the page:
+Raised when a CSS selector matches no elements on the page, or when the element it matches has no size, so there's nothing to capture:
 
 ```{python}
 #| eval: false
@@ -116,7 +120,24 @@ except SelectorError as e:
     print(f"Selector not found: {e.selector}")
 ```
 
-**Fix:** Check that the selector matches an element in the loaded page. Use browser DevTools to verify.
+**Fix:** Check that the selector matches an element in the loaded page. Use browser DevTools to verify. If the element is filled in by JavaScript, wait for it with `wait_for=`.
+
+### CaptureProblemError
+
+Raised with `strict=True` when the capture has a problem of severity `"error"` (see [Diagnostics](#diagnostics)). No file is written, but the capture is still there to look at:
+
+```{python}
+#| eval: false
+from nokap import CaptureProblemError
+
+try:
+    nokap.webshot("report.html", "out.png", strict=True)
+except CaptureProblemError as e:
+    print(e)                     # The capture has 1 problem: ...
+    for problem in e.diagnostics:  # Every problem, warnings included
+        print(problem.severity, problem.message)
+    e.capture.save("suspect.png")
+```
 
 ### CDPError
 
@@ -131,6 +152,43 @@ try:
 except CDPError as e:
     print(f"CDP protocol error: {e}")
 ```
+
+## Diagnostics
+
+Some problems don't stop a capture but may well spoil it: a script that throws before drawing a chart, a stylesheet that 404s, a capture taken before the content arrived. nokap watches for these during every capture and reports each as a `Diagnostic`:
+
+| `kind` | What happened | `severity` |
+|--------|---------------|------------|
+| `"exception"` | An uncaught JavaScript error or rejected Promise | `"error"` |
+| `"request"` | A request failed or got a 4xx/5xx response | `"error"` for the page itself and its own (same-origin) resources, `"warning"` for other sites' |
+| `"blank"` | Every pixel of the image is the page's background color | `"error"` |
+| `"selector"` | The element has no size, so only the `expand` padding was captured | `"error"` |
+| `"console"` | `console.warn()`, `console.error()` or a failed `console.assert()` | `"warning"` |
+| `"font"` | A web font didn't load, so text is drawn in a fallback font | `"warning"` |
+| `"limit"` | More than 50 problems; the rest are counted, not kept | `"warning"` |
+
+Each `Diagnostic` has a `message`, and often a `hint` (what might fix it), a `url` and a `line`. In the messages, the HTML of a `from_html()` or `capture(html=...)` call is called "the HTML", with line numbers counting from its first line.
+
+They're in `Capture.diagnostics` and in `Capture.to_dict()`:
+
+```{python}
+#| eval: false
+shot = nokap.capture(html=report_html, selector="table")
+for problem in shot.diagnostics:
+    print(f"{problem.severity}: {problem}")
+# error: Uncaught TypeError: data.rows is undefined (the HTML, line 41)
+```
+
+They're also logged at `WARNING` on the `nokap` logger, so `webshot()` and `from_html()` callers see them too. Silence them, or send them elsewhere, with the standard `logging` module (each record has the `Diagnostic` as `record.diagnostic`):
+
+```{python}
+#| eval: false
+import logging
+
+logging.getLogger("nokap").setLevel(logging.ERROR)
+```
+
+To fail instead, pass `strict=True` (`--strict` in the CLI): a problem of severity `"error"` raises `CaptureProblemError`, and warnings don't. This suits CI and agents, where a broken image is worse than none.
 
 ## Recovery Pattern
 
