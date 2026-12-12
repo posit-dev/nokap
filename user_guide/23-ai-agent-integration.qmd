@@ -190,6 +190,22 @@ Console captures the figure and returns an `image/png` content item to the MCP c
 
 A complete example is available in [`examples/mcp_console.py`](../examples/mcp_console.py).
 
+## Captures for Your Own Agent
+
+When you're writing the agent yourself, `nokap.capture()` gives you the image without a file to clean up. It returns a `Capture` with the bytes, the format, the size and how long each step took:
+
+```{python}
+#| eval: false
+import nokap
+
+shot = nokap.capture("https://example.com", selector="main", format="webp", quality=80)
+
+image_url = shot.data_url()  # "data:image/webp;base64,..."
+summary = shot.to_dict()     # format, mime_type, width, height, bytes, url, path, timing
+```
+
+Most LLM APIs accept the `data:` URL (or `shot.base64()` with `shot.mime_type`) as an image input. `to_dict()` is JSON-ready, so it can go straight back to the model as a tool result; pass `data=True` to include the base64 data as well.
+
 ## Agent Skills
 
 nokap publishes [agent skills](https://agentskills.io/), which are structured context files that tell AI coding agents how to use the package correctly. Skills are complementary to the MCP server: while MCP lets agents *call* nokap tools directly, skills help agents write *better nokap code* for you.

@@ -12,6 +12,8 @@ import websockets.asyncio.client
 
 from ._errors import CDPError, ConnectionError_
 
+Listener = Callable[[dict[str, Any]], None]
+
 
 class CDPConnection:
     """
@@ -43,7 +45,7 @@ class CDPConnection:
         self._ws: websockets.asyncio.client.ClientConnection | None = None
         self._cmd_id = 0
         self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
-        self._event_listeners: dict[str, list[Callable[[dict[str, Any]], None]]] = {}
+        self._event_listeners: dict[str, list[tuple[Listener, str | None]]] = {}
         self._recv_task: asyncio.Task[None] | None = None
         self._closed = False
 
@@ -84,9 +86,12 @@ class CDPConnection:
                     # Event notification
                     method = msg["method"]
                     params = msg.get("params", {})
-                    listeners = self._event_listeners.get(method, [])
-                    for listener in listeners:
-                        listener(params)
+                    # Copy, as a listener may remove itself (or be removed
+                    # from another thread) while the event is dispatched
+                    listeners = list(self._event_listeners.get(method, []))
+                    for listener, session_id in listeners:
+                        if session_id is None or session_id == msg.get("sessionId"):
+                            listener(params)
         except websockets.exceptions.ConnectionClosed:
             if not self._closed:
                 # Resolve all pending futures with an error
@@ -150,17 +155,22 @@ class CDPConnection:
 
         return await asyncio.wait_for(future, timeout=timeout or self._timeout)
 
-    def on(self, event: str, callback: Callable[[dict[str, Any]], None]) -> None:
-        """Register a listener for a CDP event."""
-        if event not in self._event_listeners:
-            self._event_listeners[event] = []
-        self._event_listeners[event].append(callback)
+    def on(self, event: str, callback: Listener, session_id: str | None = None) -> None:
+        """
+        Register a listener for a CDP event.
 
-    def off(self, event: str, callback: Callable[[dict[str, Any]], None]) -> None:
-        """Remove a listener for a CDP event."""
+        With a `session_id`, the listener only gets events from that session;
+        without one, it gets the event from every session.
+        """
+        self._event_listeners.setdefault(event, []).append((callback, session_id))
+
+    def off(
+        self, event: str, callback: Listener, session_id: str | None = None
+    ) -> None:
+        """Remove a listener registered with the same `session_id`."""
         listeners = self._event_listeners.get(event, [])
-        if callback in listeners:
-            listeners.remove(callback)
+        if (callback, session_id) in listeners:
+            listeners.remove((callback, session_id))
 
     async def close(self) -> None:
         """Close the WebSocket connection."""
@@ -268,17 +278,19 @@ class SyncCDP:
             self._connection.send(method, params, session_id, timeout)
         )
 
-    def on(self, event: str, callback: Callable[[dict[str, Any]], None]) -> None:
-        """Register a listener for a CDP event."""
+    def on(self, event: str, callback: Listener, session_id: str | None = None) -> None:
+        """Register a listener for a CDP event (from one session, if given)."""
         if self._connection is None:
             raise RuntimeError("Not connected. Call connect() first.")
-        self._connection.on(event, callback)
+        self._connection.on(event, callback, session_id)
 
-    def off(self, event: str, callback: Callable[[dict[str, Any]], None]) -> None:
-        """Remove a listener for a CDP event."""
+    def off(
+        self, event: str, callback: Listener, session_id: str | None = None
+    ) -> None:
+        """Remove a listener registered with the same `session_id`."""
         if self._connection is None:
             raise RuntimeError("Not connected. Call connect() first.")
-        self._connection.off(event, callback)
+        self._connection.off(event, callback, session_id)
 
     def close(self) -> None:
         """Close the connection and stop the background loop."""

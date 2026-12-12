@@ -2,27 +2,32 @@ from __future__ import annotations
 
 import atexit
 import base64
+import inspect
 import logging
 import tempfile
 import time
+from collections.abc import Generator
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from ._browser import Chrome
+from ._capture import Capture, measure, resolve_format
 from ._cdp import SyncCDP
 from ._errors import ChromeStartError, ConnectionError_
 from ._pdf import capture_element_pdf, capture_pdf
 from ._pipe import SyncPipeCDP
 from ._screenshot import capture_screenshot
 from ._session import Session
-from ._types import PaperSize
+from ._types import CaptureFormat, PaperSize
 from ._utils import file_url, is_url
 
 __all__ = [
     "Renderer",
+    "capture",
     "webshot",
     "from_html",
     "close",
@@ -47,8 +52,9 @@ class Renderer:
     locally owned browser and profile. Closing is terminal. If the connection is
     lost, create a new renderer. Use separate instances for independent tasks.
 
-    Pass this object to `webshot()` or `from_html()` with `renderer=`, or call its
-    methods. Captures borrow the renderer and close only their own browser tab.
+    Pass this object to `capture()`, `webshot()` or `from_html()` with
+    `renderer=`, or call its methods. Captures borrow the renderer and close only
+    their own browser tab.
     """
 
     def __init__(
@@ -137,6 +143,10 @@ class Renderer:
             )
         return self._cdp
 
+    def capture(self, url: str | Path | None = None, **kwargs: Any) -> Capture:
+        """Capture with this renderer. Options match `nokap.capture()`."""
+        return capture(url, renderer=self, **kwargs)
+
     def webshot(
         self, url: str | Path, file: str | Path = "webshot.png", **kwargs: Any
     ) -> Path:
@@ -200,6 +210,247 @@ atexit.register(close)
 # ---------------------------------------------------------------------------
 
 
+def capture(
+    url: str | Path | None = None,
+    *,
+    html: str | None = None,
+    file: str | Path | None = None,
+    format: str | None = None,
+    renderer: Renderer | None = None,
+    vwidth: int = 992,
+    vheight: int = 744,
+    selector: str | list[str] | None = None,
+    cliprect: tuple[float, float, float, float] | None = None,
+    expand: int | tuple[int, int, int, int] = 0,
+    delay: float = 0.2,
+    zoom: float = 1,
+    quality: int | None = None,
+    useragent: str | None = None,
+    # PDF-specific options
+    page_size: PaperSize = "letter",
+    margins: float | tuple[float, float, float, float] = 0.5,
+    landscape: bool = False,
+    print_background: bool = False,
+    encoding: str = "utf-8",
+) -> Capture:
+    """
+    Capture a web page or HTML as an image or PDF, and describe the result.
+
+    Unlike `webshot()` and `from_html()`, which return the path they wrote, this
+    returns a `Capture` with the encoded bytes, the format, the size and the
+    time spent in each step. Without `file=`, nothing is written to disk, so the
+    result can go straight into an LLM message with `Capture.data_url()`.
+
+    Parameters
+    ----------
+    url
+        URL to capture: an http/https URL, a `file://` URL, or a local file
+        path. A remote renderer accepts HTTP, HTTPS, and data URLs.
+        Give exactly one of `url` and `html`.
+    html
+        HTML to render instead of a URL.
+    file
+        Also write the output to this path. The format comes from its
+        extension, unless `format` is given.
+    format
+        `"png"`, `"jpeg"` (or `"jpg"`), `"webp"` or `"pdf"`. Defaults to the
+        extension of `file`, or PNG without one. Must agree with the extension
+        of `file` when both are given.
+    renderer
+        Renderer to borrow for this capture. If None, use the shared default.
+    quality
+        JPEG or WebP quality, from 0 to 100. Ignored for PNG and PDF.
+    encoding
+        Character encoding of `html` for local rendering. A remote renderer uses
+        a UTF-8 data URL and requires self-contained HTML.
+
+    The other options are as for `webshot()`.
+
+    Returns
+    -------
+    Capture
+        The output and its description.
+
+    Examples
+    --------
+    ```python
+    import nokap
+
+    cap = nokap.capture(html="<h1>Hello</h1>", selector="h1", zoom=2)
+    cap.width, cap.height  # the image size in pixels
+    cap.data_url()  # "data:image/png;base64,..."
+    ```
+    """
+    if (url is None) == (html is None):
+        raise ValueError("Give exactly one of 'url' and 'html'.")
+    if quality is not None and not 0 <= quality <= 100:
+        raise ValueError(f"'quality' must be from 0 to 100, not {quality}.")
+    out_file = None if file is None else Path(file).resolve()
+    fmt = resolve_format(out_file, format)
+
+    options: dict[str, Any] = {
+        "renderer": renderer,
+        "vwidth": vwidth,
+        "vheight": vheight,
+        "selector": selector,
+        "cliprect": cliprect,
+        "expand": expand,
+        "delay": delay,
+        "zoom": zoom,
+        "quality": quality,
+        "useragent": useragent,
+        "page_size": page_size,
+        "margins": margins,
+        "landscape": landscape,
+        "print_background": print_background,
+    }
+    remote = renderer is not None and renderer._remote
+    if html is not None:
+        page_url = None
+        if remote:
+            content = base64.b64encode(html.encode("utf-8")).decode("ascii")
+            data, timing = _render(
+                f"data:text/html;charset=utf-8;base64,{content}", fmt, **options
+            )
+        else:
+            with _html_file(html, encoding) as source:
+                data, timing = _render(file_url(source), fmt, **options)
+    else:
+        assert url is not None
+        if remote:
+            if isinstance(url, Path) or not url.startswith(
+                ("http://", "https://", "data:")
+            ):
+                raise ValueError("Remote capture requires an HTTP, HTTPS, or data URL")
+            page_url = url
+        elif isinstance(url, Path) or not is_url(str(url)):
+            page_url = file_url(url)
+        else:
+            page_url = str(url)
+        data, timing = _render(page_url, fmt, **options)
+
+    width, height = measure(data, fmt)
+    result = Capture(
+        data=data, format=fmt, width=width, height=height, url=page_url, timing=timing
+    )
+    if out_file is not None:
+        result = replace(result, path=result.save(out_file))
+    return result
+
+
+@contextmanager
+def _html_file(html: str, encoding: str) -> Generator[Path]:
+    """Write `html` to a temporary file, removed afterwards."""
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        suffix=".html",
+        encoding=encoding,
+        delete=False,
+    ) as f:
+        # Ensure charset meta tag is present for proper rendering
+        if "<meta" not in html.lower() or "charset" not in html.lower():
+            html = f'<meta charset="{encoding}">\n' + html
+        f.write(html)
+        tmp_path = Path(f.name)
+    try:
+        yield tmp_path
+    finally:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+
+
+def _render(
+    url: str,
+    fmt: CaptureFormat,
+    *,
+    renderer: Renderer | None,
+    vwidth: int,
+    vheight: int,
+    selector: str | list[str] | None,
+    cliprect: tuple[float, float, float, float] | None,
+    expand: int | tuple[int, int, int, int],
+    delay: float,
+    zoom: float,
+    quality: int | None,
+    useragent: str | None,
+    page_size: PaperSize,
+    margins: float | tuple[float, float, float, float],
+    landscape: bool,
+    print_background: bool,
+) -> tuple[bytes, dict[str, float]]:
+    """Load `url` in a new tab and capture it; return the output and timings."""
+    timing: dict[str, float] = {}
+    started = time.perf_counter()
+
+    def lap(step: str) -> None:
+        nonlocal started
+        now = time.perf_counter()
+        timing[step] = now - started
+        started = now
+
+    # Retry only the shared default; an explicit renderer owns one browser lifetime.
+    attempt = 0
+    while True:
+        try:
+            owner = renderer if renderer is not None else _get_renderer()
+            cdp = owner._get_cdp()
+            session = Session(cdp, width=vwidth, height=vheight, isolated=owner._remote)
+            break
+        except (ConnectionError_, ChromeStartError, OSError):
+            if renderer is not None or attempt == _MAX_RETRIES:
+                raise
+            # Connection stale or Chrome slow to start (reset and retry)
+            close()
+            attempt += 1
+    lap("launch")
+
+    try:
+        if useragent:
+            session.set_user_agent(useragent)
+        session.navigate(url)
+        lap("navigate")
+
+        if delay > 0:
+            time.sleep(delay)
+        lap("wait")
+
+        if fmt != "pdf":
+            data = capture_screenshot(
+                session,
+                fmt,
+                selector=selector,
+                cliprect=cliprect,
+                expand=expand,
+                zoom=zoom,
+                quality=quality,
+            )
+        elif cliprect is not None or (selector is not None and selector != "html"):
+            # Element-bounded PDF: a tight fit around the selector or cliprect.
+            # Zoom is ignored, as vector output is resolution-independent.
+            data = capture_element_pdf(
+                session,
+                selector=selector,
+                cliprect=cliprect,
+                expand=expand,
+                print_background=print_background,
+            )
+        else:
+            # Full-page PDF with standard paper dimensions
+            data = capture_pdf(
+                session,
+                page_size=page_size,
+                margins=margins,
+                landscape=landscape,
+                print_background=print_background,
+            )
+        lap("capture")
+        return data, timing
+    finally:
+        session.close()
+
+
 def webshot(
     url: str | Path,
     file: str | Path = "webshot.png",
@@ -212,6 +463,7 @@ def webshot(
     expand: int | tuple[int, int, int, int] = 0,
     delay: float = 0.2,
     zoom: float = 1,
+    quality: int | None = None,
     useragent: str | None = None,
     # PDF-specific options (only used when file ends with .pdf)
     page_size: PaperSize = "letter",
@@ -255,6 +507,8 @@ def webshot(
         Zoom/scale factor for raster images (PNG, JPEG, WebP). Values > 1
         produce higher resolution images. Ignored for PDF output since PDFs
         are vector format and always render at full resolution.
+    quality
+        JPEG or WebP quality, from 0 to 100. Ignored for PNG and PDF.
     useragent
         Custom User-Agent string.
     page_size
@@ -271,98 +525,33 @@ def webshot(
     Path
         The absolute path to the output file.
     """
-    # Resolve URL
-    url_str: str
-    remote = renderer is not None and renderer._remote
-    if remote:
-        if isinstance(url, Path) or not url.startswith(
-            ("http://", "https://", "data:")
-        ):
-            raise ValueError("Remote webshot requires an HTTP, HTTPS, or data URL")
-        url_str = url
-    elif isinstance(url, Path) or not is_url(str(url)):
-        url_str = file_url(url)
-    else:
-        url_str = str(url)
-
-    # Resolve output file
-    out_file = Path(file).resolve()
-    is_pdf = out_file.suffix.lower() == ".pdf"
-
-    # Retry only the shared default; an explicit renderer owns one browser lifetime.
-    attempt = 0
-    while True:
-        try:
-            owner = renderer if renderer is not None else _get_renderer()
-            cdp = owner._get_cdp()
-            session = Session(cdp, width=vwidth, height=vheight, isolated=remote)
-            break
-        except (ConnectionError_, ChromeStartError, OSError):
-            if renderer is not None or attempt == _MAX_RETRIES:
-                raise
-            # Connection stale or Chrome slow to start (reset and retry)
-            close()
-            attempt += 1
-
-    try:
-        # Set user agent if provided
-        if useragent:
-            session.set_user_agent(useragent)
-
-        # Navigate
-        session.navigate(url_str)
-
-        # Wait for delay
-        if delay > 0:
-            time.sleep(delay)
-
-        # Capture
-        if is_pdf:
-            # Use element-bounded PDF when a specific selector (not just "html")
-            # or cliprect targets a sub-region of the page
-            use_element_pdf = cliprect is not None or (
-                selector is not None and selector != "html"
-            )
-            if use_element_pdf:
-                # Element-bounded PDF: tight fit around selector/cliprect
-                # Note: zoom/scale is ignored for PDF and vector output is
-                # resolution-independent and always sharp.
-                return capture_element_pdf(
-                    session,
-                    out_file,
-                    selector=selector,
-                    cliprect=cliprect,
-                    expand=expand,
-                    print_background=print_background,
-                )
-            else:
-                # Full-page PDF with standard paper dimensions
-                return capture_pdf(
-                    session,
-                    out_file,
-                    page_size=page_size,
-                    margins=margins,
-                    landscape=landscape,
-                    print_background=print_background,
-                )
-        else:
-            return capture_screenshot(
-                session,
-                out_file,
-                selector=selector,
-                cliprect=cliprect,
-                expand=expand,
-                zoom=zoom,
-            )
-    finally:
-        session.close()
+    return _written(
+        capture(
+            url,
+            file=file,
+            renderer=renderer,
+            vwidth=vwidth,
+            vheight=vheight,
+            selector=selector,
+            cliprect=cliprect,
+            expand=expand,
+            delay=delay,
+            zoom=zoom,
+            quality=quality,
+            useragent=useragent,
+            page_size=page_size,
+            margins=margins,
+            landscape=landscape,
+            print_background=print_background,
+        )
+    )
 
 
 def from_html(
     html: str,
     file: str | Path = "webshot.png",
     *,
-    selector: str = "html",
+    selector: str | list[str] | None = "html",
     encoding: str = "utf-8",
     renderer: Renderer | None = None,
     **kwargs: Any,
@@ -388,7 +577,8 @@ def from_html(
         CSS selector to capture (default: `"html"` for full page). When a
         specific selector is used with PDF output, produces a tightly-bounded
         PDF. Wide elements (e.g., tables) are automatically detected and
-        rendered at their natural width.
+        rendered at their natural width. The default doesn't apply when
+        `cliprect=` is given.
     encoding
         Character encoding for a local HTML file. Remote renderers send the
         HTML string as UTF-8 in a data URL. Use inline styles and embedded
@@ -398,41 +588,37 @@ def from_html(
         This function does not close an explicit renderer.
     **kwargs
         Additional arguments passed to `webshot()` (e.g., zoom, expand,
-        delay, vwidth, vheight).
+        delay, vwidth, vheight, quality).
 
     Returns
     -------
     Path
         The absolute path to the output file.
     """
-    if renderer is not None and renderer._remote:
-        content = base64.b64encode(html.encode("utf-8")).decode("ascii")
-        return webshot(
-            f"data:text/html;charset=utf-8;base64,{content}",
-            file,
+    unknown = set(kwargs) - _WEBSHOT_OPTIONS
+    if unknown:
+        raise TypeError(
+            f"from_html() got unexpected keyword arguments: {sorted(unknown)}"
+        )
+    if kwargs.get("cliprect") is not None and selector == "html":
+        # The default selector gives way to an explicit region
+        selector = None
+    return _written(
+        capture(
+            html=html,
+            file=file,
             selector=selector,
+            encoding=encoding,
             renderer=renderer,
             **kwargs,
         )
+    )
 
-    # Write HTML to a temp file
-    with tempfile.NamedTemporaryFile(
-        mode="w",
-        suffix=".html",
-        encoding=encoding,
-        delete=False,
-    ) as f:
-        # Ensure charset meta tag is present for proper rendering
-        if "<meta" not in html.lower() or "charset" not in html.lower():
-            html = f'<meta charset="{encoding}">\n' + html
-        f.write(html)
-        tmp_path = Path(f.name)
 
-    try:
-        return webshot(tmp_path, file, selector=selector, renderer=renderer, **kwargs)
-    finally:
-        # Clean up temp file
-        try:
-            tmp_path.unlink()
-        except OSError:
-            pass
+# The options `from_html()` passes on, which are those of `webshot()`
+_WEBSHOT_OPTIONS = set(inspect.signature(webshot).parameters) - {"url", "file"}
+
+
+def _written(result: Capture) -> Path:
+    assert result.path is not None
+    return result.path

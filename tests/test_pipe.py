@@ -84,6 +84,55 @@ def test_messages_split_and_batched_across_reads(connect) -> None:
     assert events == [{"n": 1}, {"n": 2}]
 
 
+def test_session_listeners_get_only_their_session_events(connect) -> None:
+    def reply(message: dict[str, Any]) -> bytes:
+        return frame(
+            {"method": "Test.event", "sessionId": "A", "params": {"from": "A"}},
+            {"method": "Test.event", "sessionId": "B", "params": {"from": "B"}},
+            {"method": "Test.event", "params": {"from": "browser"}},
+            {"id": message["id"], "result": {}},
+        )
+
+    connection = connect(reply)
+    a: list[dict[str, Any]] = []
+    b: list[dict[str, Any]] = []
+    every: list[dict[str, Any]] = []
+    connection.on("Test.event", a.append, session_id="A")
+    connection.on("Test.event", b.append, session_id="B")
+    connection.on("Test.event", every.append)
+    connection.send("Test.emit")
+    assert a == [{"from": "A"}]
+    assert b == [{"from": "B"}]
+    assert every == [{"from": "A"}, {"from": "B"}, {"from": "browser"}]
+
+    # Removing needs the same session; the other registrations stay
+    connection.off("Test.event", a.append)
+    connection.off("Test.event", b.append, session_id="B")
+    connection.send("Test.emit")
+    assert len(a) == 2 and len(b) == 1 and len(every) == 6
+
+
+def test_listener_can_remove_itself_during_dispatch(connect) -> None:
+    def reply(message: dict[str, Any]) -> bytes:
+        return frame(
+            {"method": "Test.event", "params": {"n": 1}},
+            {"method": "Test.event", "params": {"n": 2}},
+            {"id": message["id"], "result": {}},
+        )
+
+    connection = connect(reply)
+    seen: list[str] = []
+
+    def first(params: dict[str, Any]) -> None:
+        seen.append(f"first {params['n']}")
+        connection.off("Test.event", first)
+
+    connection.on("Test.event", first)
+    connection.on("Test.event", lambda params: seen.append(f"second {params['n']}"))
+    connection.send("Test.emit")
+    assert seen == ["first 1", "second 1", "second 2"]
+
+
 def test_malformed_message_fails_as_connection_error(connect) -> None:
     def reply(message: dict[str, Any]) -> bytes:
         if message["method"] == "Browser.getVersion":

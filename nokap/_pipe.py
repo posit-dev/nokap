@@ -4,11 +4,11 @@ import json
 import os
 import selectors
 import threading
-from collections.abc import Callable
 from concurrent.futures import Future
 from contextlib import ExitStack
 from typing import Any
 
+from ._cdp import Listener
 from ._errors import CDPError, ConnectionError_
 
 
@@ -21,7 +21,7 @@ class SyncPipeCDP:
         self._write_lock = threading.Lock()
         self._cmd_id = 0
         self._pending: dict[int, Future[dict[str, Any]]] = {}
-        self._listeners: dict[str, list[Callable[[dict[str, Any]], None]]] = {}
+        self._listeners: dict[str, list[tuple[Listener, str | None]]] = {}
         self._error: BaseException | None = None
         self._thread: threading.Thread | None = None
         self._closed = False
@@ -87,8 +87,9 @@ class SyncPipeCDP:
                 )
             else:
                 future.set_result(message.get("result", {}))
-        for callback in callbacks:
-            callback(message.get("params", {}))
+        for callback, session_id in callbacks:
+            if session_id is None or session_id == message.get("sessionId"):
+                callback(message.get("params", {}))
 
     def _fail_pending(self, error: BaseException) -> None:
         with self._lock:
@@ -132,15 +133,17 @@ class SyncPipeCDP:
             with self._lock:
                 self._pending.pop(command_id, None)
 
-    def on(self, event: str, callback: Callable[[dict[str, Any]], None]) -> None:
+    def on(self, event: str, callback: Listener, session_id: str | None = None) -> None:
         with self._lock:
-            self._listeners.setdefault(event, []).append(callback)
+            self._listeners.setdefault(event, []).append((callback, session_id))
 
-    def off(self, event: str, callback: Callable[[dict[str, Any]], None]) -> None:
+    def off(
+        self, event: str, callback: Listener, session_id: str | None = None
+    ) -> None:
         with self._lock:
             listeners = self._listeners.get(event, [])
-            if callback in listeners:
-                listeners.remove(callback)
+            if (callback, session_id) in listeners:
+                listeners.remove((callback, session_id))
 
     def close(self) -> None:
         if self._closed:

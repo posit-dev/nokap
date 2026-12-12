@@ -178,6 +178,9 @@ nokap webshot https://example.com mobile.png --vwidth 375 --vheight 812
 
 # Longer delay for SPAs
 nokap webshot https://example.com app.png -d 3.0
+
+# A fixed region, as a smaller JPEG
+nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
 ```
 
 ## Gotchas

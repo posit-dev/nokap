@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from ._api import Renderer, close, from_html, webshot
+from ._api import Renderer, capture, close, from_html, webshot
 from ._browser import Chrome, find_chrome
+from ._capture import Capture
 from ._errors import (
     CDPError,
     ChromeNotFoundError,
@@ -17,6 +18,8 @@ from ._types import PaperSize
 
 __all__ = [
     "Renderer",
+    "capture",
+    "Capture",
     "webshot",
     "from_html",
     "close",

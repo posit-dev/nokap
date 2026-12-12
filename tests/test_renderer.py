@@ -4,9 +4,9 @@ import signal
 import sys
 from collections.abc import Iterator
 from contextlib import suppress
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 
 import pytest
 
@@ -176,6 +176,70 @@ def test_context_error_closes_renderer_permanently(
     assert renderer.browser is browser and not browser.is_alive()
 
 
+def test_concurrent_captures_wait_for_their_own_page(
+    tmp_path: Path, chrome_path: str, transport: str
+) -> None:
+    # The slow page's image is held until the fast capture is done, so the fast
+    # page's load event fires while the slow page is still loading.
+    requested, release = Event(), Event()
+
+    class SlowImage(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/slow.png":
+                requested.set()
+                release.wait(timeout=20)
+                self.send_response(204)
+                self.end_headers()
+                return
+            body = (
+                b'<img src="/slow.png"><script>onload = () => '
+                b"document.body.insertAdjacentHTML('beforeend', '<div id=\"target\" "
+                b'style="width:20px;height:12px;background:lime"></div>\');</script>'
+            )
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_: object) -> None:
+            pass
+
+    slow = tmp_path / "slow.png"
+    errors: list[BaseException] = []
+    with (
+        ThreadingHTTPServer(("127.0.0.1", 0), SlowImage) as server,
+        nokap.Renderer(chrome_path, transport=transport) as renderer,
+    ):
+        server.daemon_threads = True
+        Thread(target=server.serve_forever, daemon=True).start()
+
+        def capture_slow() -> None:
+            try:
+                renderer.webshot(
+                    f"http://127.0.0.1:{server.server_port}/",
+                    slow,
+                    selector="#target",
+                    delay=0,
+                )
+            except BaseException as error:
+                errors.append(error)
+
+        worker = Thread(target=capture_slow)
+        worker.start()
+        try:
+            assert requested.wait(timeout=20)
+            fast = tmp_path / "fast.png"
+            renderer.from_html(HTML, fast, selector="#target", delay=0)
+            assert_color(fast, (0, 255, 0))
+        finally:
+            release.set()
+            worker.join(timeout=30)
+            server.shutdown()
+    assert not errors
+    assert_color(slow, (0, 255, 0))
+
+
 def test_renderer_does_not_restart_closed_browser(
     tmp_path: Path, chrome_path: str, transport: str
 ) -> None:
@@ -210,6 +274,11 @@ def test_remote_renderer_captures_and_leaves_browser_running(
         # Launch settings are irrelevant to a borrowed browser.
         monkeypatch.setenv("NOKAP_TRANSPORT", "invalid")
         with nokap.Renderer(cdp_url=browser.ws_url) as renderer:
+            capture = renderer.capture(html=HTML, selector="#target")
+            assert capture.data.startswith(b"\x89PNG")
+            assert capture.path is None and capture.url is None
+            with pytest.raises(ValueError, match="requires an HTTP"):
+                renderer.capture("file:///private.html")
             output = tmp_path / "remote.png"
             assert renderer.from_html(HTML, output, selector="#target") == output
             assert_color(output, (0, 255, 0))

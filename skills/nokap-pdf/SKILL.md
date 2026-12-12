@@ -135,8 +135,8 @@ nokap.webshot("dashboard.html", "chart.pdf", selector="#revenue-chart")
 # Full-page PDF
 nokap webshot https://example.com page.pdf
 
-# A4 paper size
-nokap webshot https://example.com doc.pdf --page-size a4
+# A4 paper size with 1-inch margins
+nokap webshot https://example.com doc.pdf --page-size a4 --margins 1
 
 # Landscape with backgrounds
 nokap webshot report.html report.pdf --landscape --print-background

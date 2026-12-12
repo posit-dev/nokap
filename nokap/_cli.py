@@ -1,17 +1,22 @@
 from __future__ import annotations
 
+import inspect
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import Any, TypeVar, cast
 
 import click
+from click.core import ParameterSource
 
 import nokap
 from nokap._browser import find_chrome, is_headless_shell
 from nokap._errors import ChromeNotFoundError, NokapError
-from nokap._types import PaperSize
+from nokap._types import PAPER_SIZES
 from nokap._utils import current_platform
+
+F = TypeVar("F", bound=Callable[..., Any])
 
 
 def _browser_type(path: str) -> str:
@@ -39,39 +44,143 @@ def cli(ctx: click.Context) -> None:
         click.echo(ctx.get_help())
 
 
+def _numbers(
+    *counts: int, cast: type[int] | type[float] = float
+) -> Callable[[click.Context, click.Parameter, Any], Any]:
+    """
+    An option callback for one number or several separated by commas, such as
+    `0.5` or `1,0,1,0`. A single number stays a number; several are a tuple.
+    """
+    name = " or ".join(str(n) for n in counts)
+
+    def convert(ctx: click.Context, param: click.Parameter, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        try:
+            numbers = tuple(cast(part) for part in value.split(","))
+        except ValueError:
+            raise click.BadParameter(f"{value!r} is not a list of numbers.") from None
+        if len(numbers) not in counts:
+            raise click.BadParameter(
+                f"{value!r} has {len(numbers)} numbers, not {name}."
+            )
+        return numbers[0] if len(numbers) == 1 else numbers
+
+    return convert
+
+
+def _capture_options(selector: str | None) -> Callable[[F], F]:
+    """
+    The capture options shared by `webshot`, `from-html` and `batch`.
+
+    They map onto the `nokap.webshot()` keywords of the same names, so the
+    commands can't drift apart.
+    """
+    options = [
+        click.option(
+            "--selector",
+            "-s",
+            default=selector,
+            help="CSS selector of the element to capture.",
+        ),
+        click.option(
+            "--cliprect",
+            type=str,
+            callback=_numbers(4),
+            default=None,
+            metavar="X,Y,W,H",
+            help="Region to capture, in CSS pixels (instead of a selector).",
+        ),
+        click.option(
+            "--expand",
+            "-e",
+            type=str,
+            callback=_numbers(1, 4, cast=int),
+            default=0,
+            metavar="PX",
+            help="Pixels to add around the selector: one number, or "
+            "TOP,RIGHT,BOTTOM,LEFT.",
+        ),
+        click.option(
+            "--vwidth", default=992, type=int, help="Viewport width in pixels."
+        ),
+        click.option(
+            "--vheight", default=744, type=int, help="Viewport height in pixels."
+        ),
+        click.option(
+            "--zoom", "-z", default=1.0, type=float, help="Zoom/scale factor."
+        ),
+        click.option(
+            "--delay",
+            "-d",
+            default=0.2,
+            type=float,
+            help="Seconds to wait after page load.",
+        ),
+        click.option(
+            "--quality",
+            type=click.IntRange(0, 100),
+            default=None,
+            help="JPEG or WebP quality (0-100).",
+        ),
+        click.option("--useragent", default=None, help="Custom User-Agent string."),
+        click.option(
+            "--page-size",
+            type=click.Choice(sorted(PAPER_SIZES), case_sensitive=False),
+            default="letter",
+            help="Paper size for PDF.",
+        ),
+        click.option(
+            "--margins",
+            type=str,
+            callback=_numbers(1, 4),
+            default=0.5,
+            metavar="IN",
+            help="PDF margins in inches: one number, or TOP,RIGHT,BOTTOM,LEFT.",
+        ),
+        click.option(
+            "--landscape", is_flag=True, help="Use landscape orientation for PDF."
+        ),
+        click.option(
+            "--print-background", is_flag=True, help="Print CSS backgrounds in PDF."
+        ),
+    ]
+
+    def decorate(command: F) -> F:
+        for option in reversed(options):
+            command = option(command)
+        return command
+
+    return decorate
+
+
+def _given(ctx: click.Context, options: dict[str, Any]) -> dict[str, Any]:
+    """The options set on the command line, rather than left at their default."""
+    return {
+        name: value
+        for name, value in options.items()
+        if ctx.get_parameter_source(name) is not ParameterSource.DEFAULT
+    }
+
+
+def _without_default_selector(
+    ctx: click.Context, options: dict[str, Any]
+) -> dict[str, Any]:
+    """Drop a default selector when `--cliprect` picks the region instead."""
+    if options["cliprect"] is not None:
+        if ctx.get_parameter_source("selector") is ParameterSource.DEFAULT:
+            options["selector"] = None
+        elif options["selector"] is not None:
+            raise click.UsageError("Use either --selector or --cliprect, not both.")
+    return options
+
+
 @cli.command()
 @click.argument("url")
 @click.argument("file", default="webshot.png")
-@click.option("--vwidth", default=992, type=int, help="Viewport width in pixels.")
-@click.option("--vheight", default=744, type=int, help="Viewport height in pixels.")
-@click.option("--selector", "-s", default=None, help="CSS selector to capture.")
-@click.option(
-    "--expand", "-e", default=0, type=int, help="Pixels to expand around selector."
-)
-@click.option(
-    "--delay", "-d", default=0.2, type=float, help="Seconds to wait after page load."
-)
-@click.option("--zoom", "-z", default=1.0, type=float, help="Zoom/scale factor.")
-@click.option("--useragent", default=None, help="Custom User-Agent string.")
-@click.option(
-    "--page-size", default="letter", help="Paper size for PDF (e.g., letter, a4)."
-)
-@click.option("--landscape", is_flag=True, help="Use landscape orientation for PDF.")
-@click.option("--print-background", is_flag=True, help="Print CSS backgrounds in PDF.")
-def webshot(
-    url: str,
-    file: str,
-    vwidth: int,
-    vheight: int,
-    selector: str | None,
-    expand: int,
-    delay: float,
-    zoom: float,
-    useragent: str | None,
-    page_size: str,
-    landscape: bool,
-    print_background: bool,
-) -> None:
+@_capture_options(selector=None)
+@click.pass_context
+def webshot(ctx: click.Context, url: str, file: str, **options: Any) -> None:
     """Take a screenshot or PDF of a URL or local file.
 
     URL can be an http/https URL or a local file path. `FILE` is the output
@@ -88,27 +197,16 @@ def webshot(
       nokap webshot https://example.com hero.png -s "h1" -z 2
       nokap webshot page.html table.png -s "table" -e 10 -z 2
       nokap webshot https://example.com mobile.png --vwidth 375 --vheight 812
-      nokap webshot https://example.com doc.pdf --page-size a4
+      nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
+      nokap webshot https://example.com doc.pdf --page-size a4 --margins 1
       nokap webshot report.html report.pdf --landscape --print-background
       nokap webshot https://example.com shot.png -d 2.0
     """
+    options = _without_default_selector(ctx, options)
     try:
-        result = nokap.webshot(
-            url,
-            file,
-            vwidth=vwidth,
-            vheight=vheight,
-            selector=selector,
-            expand=expand,
-            delay=delay,
-            zoom=zoom,
-            useragent=useragent,
-            page_size=cast(PaperSize, page_size),
-            landscape=landscape,
-            print_background=print_background,
-        )
+        result = nokap.webshot(url, file, **options)
         click.echo(result)
-    except nokap.NokapError as e:
+    except (nokap.NokapError, ValueError) as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
     finally:
@@ -118,26 +216,9 @@ def webshot(
 @cli.command("from-html")
 @click.argument("html_file", type=click.Path(exists=True))
 @click.argument("file", default="webshot.png")
-@click.option("--selector", "-s", default="html", help="CSS selector to capture.")
-@click.option("--vwidth", default=992, type=int, help="Viewport width in pixels.")
-@click.option("--vheight", default=744, type=int, help="Viewport height in pixels.")
-@click.option(
-    "--expand", "-e", default=0, type=int, help="Pixels to expand around selector."
-)
-@click.option(
-    "--delay", "-d", default=0.2, type=float, help="Seconds to wait after page load."
-)
-@click.option("--zoom", "-z", default=1.0, type=float, help="Zoom/scale factor.")
-def from_html(
-    html_file: str,
-    file: str,
-    selector: str,
-    vwidth: int,
-    vheight: int,
-    expand: int,
-    delay: float,
-    zoom: float,
-) -> None:
+@_capture_options(selector="html")
+@click.pass_context
+def from_html(ctx: click.Context, html_file: str, file: str, **options: Any) -> None:
     """Render an HTML file to an image or PDF.
 
     `HTML_FILE` is a path to an HTML file to render. `FILE` is the output path
@@ -155,22 +236,15 @@ def from_html(
       nokap from-html data.html table.png -s "table" -z 2
       nokap from-html chart.html chart.png -s "#chart" -e 20
       nokap from-html gt_table.html table.pdf -s "table" -e 5
-      nokap from-html invoice.html invoice.pdf
+      nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
+      nokap from-html slides.html slides.pdf --landscape --margins 0
     """
+    options = _without_default_selector(ctx, options)
     html_content = Path(html_file).read_text(encoding="utf-8")
     try:
-        result = nokap.from_html(
-            html_content,
-            file,
-            selector=selector,
-            vwidth=vwidth,
-            vheight=vheight,
-            expand=expand,
-            delay=delay,
-            zoom=zoom,
-        )
+        result = nokap.from_html(html_content, file, **options)
         click.echo(result)
-    except nokap.NokapError as e:
+    except (nokap.NokapError, ValueError) as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
     finally:
@@ -394,6 +468,15 @@ def doctor() -> None:
     click.echo("All checks passed.")
 
 
+# Every `webshot()` option is a job key; HTML jobs also take `from_html()`'s
+_JOB_OPTIONS = frozenset(inspect.signature(nokap.webshot).parameters) - {
+    "url",
+    "file",
+    "renderer",
+}
+_HTML_JOB_OPTIONS = _JOB_OPTIONS | {"encoding"}
+
+
 @cli.command()
 @click.argument("manifest", type=click.Path(exists=True))
 @click.option(
@@ -403,36 +486,22 @@ def doctor() -> None:
     type=click.Path(),
     help="Directory to write output files.",
 )
-@click.option("--delay", "-d", default=0.2, type=float, help="Default delay (seconds).")
-@click.option("--zoom", "-z", default=1.0, type=float, help="Default zoom factor.")
-@click.option(
-    "--selector", "-s", default=None, help="Default CSS selector for all entries."
-)
-@click.option("--expand", "-e", default=0, type=int, help="Default expand (pixels).")
-def batch(
-    manifest: str,
-    output_dir: str,
-    delay: float,
-    zoom: float,
-    selector: str | None,
-    expand: int,
-) -> None:
+@_capture_options(selector=None)
+@click.pass_context
+def batch(ctx: click.Context, manifest: str, output_dir: str, **options: Any) -> None:
     """Capture multiple URLs/files from a JSON manifest.
 
     `MANIFEST` is a path to a JSON file containing an array of capture jobs.
     Each job object requires a 'file' key (output filename) and either a
-    'url' or 'html' key (source). All other keys map to `webshot()`
-    parameters and override the command-line defaults.
+    'url' or 'html' key (source). All other keys are `webshot()` keywords
+    ('encoding' too, for HTML jobs) and override the command-line options,
+    which apply to every job. A job with an unknown key fails and lists the
+    valid ones. Give 'cliprect' as a list of four numbers, and 'margins' or
+    'expand' as one number or a list of four.
 
     Chrome is launched once and reused across all jobs, making batch
     processing significantly faster than individual 'nokap webshot' calls.
     Jobs that fail are reported individually without stopping the batch.
-
-    \b
-    Supported job keys:
-
-      'url', 'html', 'file', 'selector', 'expand', 'zoom', 'delay',
-      'vwidth', 'vheight', 'page_size', 'landscape', 'print_background'
 
     \b
     Example manifest (captures.json):
@@ -440,7 +509,9 @@ def batch(
     [
       {"url": "https://example.com", "file": "homepage.png"},
       {"url": "report.html", "file": "report.pdf", "selector": "table"},
-      {"html": "<h1>Hello</h1>", "file": "hello.png", "zoom": 2}
+      {"html": "<h1>Hello</h1>", "file": "hello.png", "zoom": 2},
+      {"url": "https://example.com", "file": "top.jpg",
+       "cliprect": [0, 0, 800, 400], "quality": 80}
     ]
 
     \b
@@ -448,9 +519,11 @@ def batch(
       nokap batch captures.json -o output/
       nokap batch tables.json -o images/ -s "table" -z 2 -e 5
       nokap batch pages.json -o out/ -d 0
+      nokap batch docs.json -o pdfs/ --page-size a4 --margins 0.75
     """
     import json
 
+    defaults = _given(ctx, options)
     manifest_path = Path(manifest)
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -491,34 +564,34 @@ def batch(
             failed += 1
             continue
 
-        # Build kwargs from job + command-line defaults
-        kwargs: dict[str, object] = {
-            "delay": job.get("delay", delay),
-            "zoom": job.get("zoom", zoom),
-            "expand": job.get("expand", expand),
-        }
-        job_selector = job.get("selector", selector)
-        if job_selector is not None:
-            kwargs["selector"] = job_selector
-        if "vwidth" in job:
-            kwargs["vwidth"] = job["vwidth"]
-        if "vheight" in job:
-            kwargs["vheight"] = job["vheight"]
-        if "page_size" in job:
-            kwargs["page_size"] = job["page_size"]
-        if "landscape" in job:
-            kwargs["landscape"] = job["landscape"]
-        if "print_background" in job:
-            kwargs["print_background"] = job["print_background"]
+        job_options = {k: v for k, v in job.items() if k not in ("url", "html", "file")}
+        valid = _HTML_JOB_OPTIONS if html else _JOB_OPTIONS
+        unknown = sorted(set(job_options) - valid)
+        if unknown:
+            click.echo(
+                f"  [{i}/{total}] Skipping entry with unknown keys: "
+                f"{', '.join(unknown)}. Valid keys: url, html, file, "
+                f"{', '.join(sorted(valid))}",
+                err=True,
+            )
+            failed += 1
+            continue
+
+        # Job keys override the command-line options. JSON has lists, not tuples.
+        kwargs: dict[str, Any] = dict(defaults)
+        for key, value in job_options.items():
+            kwargs[key] = tuple(value) if isinstance(value, list) else value  # type: ignore[arg-type]
+        if "cliprect" in job_options and "selector" not in job_options:
+            kwargs.pop("selector", None)
 
         label = url or "(html string)"
         click.echo(f"  [{i}/{total}] {label} → {out_file} ...", nl=False)
 
         try:
             if html:
-                nokap.from_html(str(html), str(out_file), **kwargs)  # type: ignore[arg-type]
+                nokap.from_html(str(html), str(out_file), **kwargs)
             else:
-                nokap.webshot(str(url), str(out_file), **kwargs)  # type: ignore[arg-type]
+                nokap.webshot(str(url), str(out_file), **kwargs)
             click.echo(" OK")
         except Exception as e:
             click.echo(" FAIL")
