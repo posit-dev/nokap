@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 import pytest
 from click.testing import CliRunner
 
@@ -72,6 +74,11 @@ CAPTURE_OPTIONS = [
     "--vheight",
     "--zoom",
     "--delay",
+    "--wait-for",
+    "--wait-until",
+    "--wait-js",
+    "--timeout",
+    "--strict",
     "--quality",
     "--useragent",
     "--page-size",
@@ -190,6 +197,15 @@ class TestCaptureOptions:
                 "1,0.5,1,0.5",
                 "--landscape",
                 "--print-background",
+                "--wait-for",
+                "#chart svg",
+                "--wait-until",
+                "networkidle",
+                "--wait-js",
+                "window.ready",
+                "--timeout",
+                "12.5",
+                "--strict",
             ],
         )
         assert result.exit_code == 0, result.output
@@ -205,6 +221,11 @@ class TestCaptureOptions:
                     "vheight": 600,
                     "zoom": 2.0,
                     "delay": 0.0,
+                    "wait_for": "#chart svg",
+                    "wait_until": "networkidle",
+                    "wait_js": "window.ready",
+                    "timeout": 12.5,
+                    "strict": True,
                     "quality": 80,
                     "useragent": "bot",
                     "page_size": "a4",
@@ -246,6 +267,8 @@ class TestCaptureOptions:
             ("--margins", "wide", "not a list of numbers"),
             ("--quality", "101", "0<=x<=100"),
             ("--page-size", "b5", "b5"),
+            ("--wait-until", "idle", "idle"),
+            ("--timeout", "soon", "soon"),
         ],
     )
     def test_invalid_values(self, runner, calls, option, value, message):
@@ -301,6 +324,74 @@ class TestCaptureOptions:
         result = runner.invoke(cli, ["webshot", "x.html"])
         assert result.exit_code == 1
         assert "Error: bad value" in result.output
+
+
+WARNING = nokap.Diagnostic("console", "warning", "console.warn: careful")
+ERROR = nokap.Diagnostic("exception", "error", "Uncaught Error: boom")
+
+
+def log(*diagnostics):
+    """Log diagnostics as a capture does."""
+    for diagnostic in diagnostics:
+        logging.getLogger("nokap").warning(
+            "%s", diagnostic, extra={"diagnostic": diagnostic}
+        )
+
+
+class TestWarnings:
+    def test_printed_after_the_path(self, runner, monkeypatch):
+        def capture(url, file, **kwargs):
+            log(WARNING, ERROR)
+            return file
+
+        monkeypatch.setattr(nokap, "webshot", capture)
+        result = runner.invoke(cli, ["webshot", "x.html", "out.png"])
+        assert result.exit_code == 0, result.output
+        assert result.stdout == "out.png\n"
+        assert result.stderr == (
+            "Warning: console.warn: careful\nWarning: Uncaught Error: boom\n"
+        )
+
+    def test_strict_failure_lists_errors_once(self, runner, monkeypatch, page):
+        def capture(html, file, **kwargs):
+            log(WARNING, ERROR)
+            raise nokap.CaptureProblemError((WARNING, ERROR), None)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(nokap, "from_html", capture)
+        result = runner.invoke(cli, ["from-html", page, "--strict"])
+        assert result.exit_code == 1
+        assert result.stderr == (
+            "Warning: console.warn: careful\n"
+            "Error: The capture has 1 problem:\n"
+            "  - Uncaught Error: boom\n"
+        )
+
+    def test_handler_is_removed(self, runner, calls):
+        before = list(logging.getLogger("nokap").handlers)
+        runner.invoke(cli, ["webshot", "x.html"])
+        assert logging.getLogger("nokap").handlers == before
+
+    def test_batch_indents_them_under_the_job(self, runner, tmp_path, monkeypatch):
+        def capture(url, file, **kwargs):
+            if "bad" in url:
+                log(ERROR)
+                raise nokap.CaptureProblemError((ERROR,), None)  # type: ignore[arg-type]
+            log(WARNING)
+            return file
+
+        monkeypatch.setattr(nokap, "webshot", capture)
+        manifest = tmp_path / "jobs.json"
+        manifest.write_text(
+            '[{"url": "good.html", "file": "a.png"},'
+            ' {"url": "bad.html", "file": "b.png"}]'
+        )
+        result = runner.invoke(cli, ["batch", str(manifest), "-o", str(tmp_path)])
+        assert result.exit_code == 1
+        assert result.stderr == (
+            "       Warning: console.warn: careful\n"
+            "       The capture has 1 problem:\n"
+            "         - Uncaught Error: boom\n"
+        )
 
 
 class TestBatchOptions:
