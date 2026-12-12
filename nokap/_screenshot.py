@@ -1,21 +1,10 @@
 from __future__ import annotations
 
 import base64
-from pathlib import Path
 from typing import Any
 
 from ._session import Session
 from ._types import ClipRect, Expand, ImageFormat
-
-
-def _resolve_format(file: Path) -> ImageFormat:
-    """Determine the image format from the file extension."""
-    ext = file.suffix.lower()
-    if ext in (".jpg", ".jpeg"):
-        return "jpeg"
-    if ext == ".webp":
-        return "webp"
-    return "png"
 
 
 def _apply_expand(clip: ClipRect, expand: Expand) -> ClipRect:
@@ -31,13 +20,13 @@ def _apply_expand(clip: ClipRect, expand: Expand) -> ClipRect:
 
 def capture_screenshot(
     session: Session,
-    file: Path,
+    fmt: ImageFormat = "png",
     selector: str | list[str] | None = None,
     cliprect: tuple[float, float, float, float] | None = None,
     expand: int | tuple[int, int, int, int] = 0,
     zoom: float = 1,
     quality: int | None = None,
-) -> Path:
+) -> bytes:
     """
     Capture a screenshot from the current page.
 
@@ -45,8 +34,8 @@ def capture_screenshot(
     ----------
     session
         The active CDP session to capture from.
-    file
-        Output file path. Format is determined by extension (.png, .jpg, .webp).
+    fmt
+        Image format: "png", "jpeg" or "webp".
     selector
         CSS selector(s) to capture. If provided, the screenshot is cropped to
         the element's bounding box. Mutually exclusive with `cliprect`.
@@ -63,13 +52,11 @@ def capture_screenshot(
 
     Returns
     -------
-    Path
-        The output file path.
+    bytes
+        The encoded image.
     """
     if selector is not None and cliprect is not None:
         raise ValueError("Cannot specify both 'selector' and 'cliprect'.")
-
-    fmt = _resolve_format(file)
 
     # For selector-based captures, detect if the element has a natural/intrinsic
     # width that's being constrained by the viewport (e.g., wide tables). We use
@@ -149,10 +136,4 @@ def capture_screenshot(
 
     # Capture
     result = session._send("Page.captureScreenshot", params)
-    data = base64.b64decode(result["data"])
-
-    # Write to file
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_bytes(data)
-
-    return file
+    return base64.b64decode(result["data"])
