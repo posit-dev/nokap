@@ -110,7 +110,13 @@ class TestCapture:
         assert out.read_bytes() == self.DATA
 
     def test_to_dict(self, tmp_path: Path) -> None:
-        cap = self.make(url="https://example.com/", path=tmp_path, timing={"wait": 1})
+        problem = nokap.Diagnostic("console", "warning", "console.warn: x", line=3)
+        cap = self.make(
+            url="https://example.com/",
+            path=tmp_path,
+            timing={"wait": 1},
+            diagnostics=(problem,),
+        )
         result = cap.to_dict()
         assert result == {
             "format": "png",
@@ -121,6 +127,16 @@ class TestCapture:
             "url": "https://example.com/",
             "path": str(tmp_path),
             "timing": {"wait": 1},
+            "diagnostics": [
+                {
+                    "kind": "console",
+                    "severity": "warning",
+                    "message": "console.warn: x",
+                    "hint": None,
+                    "url": None,
+                    "line": 3,
+                }
+            ],
         }
         json.dumps(result)
         assert cap.to_dict(data=True)["data"] == cap.base64()
@@ -138,6 +154,15 @@ class TestArguments:
     def test_quality_range(self, quality: int) -> None:
         with pytest.raises(ValueError, match="quality"):
             nokap.capture(html="<p>x</p>", format="jpeg", quality=quality)
+
+    def test_wait_until_values(self) -> None:
+        with pytest.raises(ValueError, match="'wait_until' must be"):
+            nokap.capture(html="<p>x</p>", wait_until="idle")  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize("timeout", [0, -1])
+    def test_timeout_is_positive(self, timeout: float) -> None:
+        with pytest.raises(ValueError, match="'timeout' must be a positive"):
+            nokap.capture(html="<p>x</p>", timeout=timeout)
 
     def test_from_html_rejects_capture_only_options(self) -> None:
         with pytest.raises(TypeError, match="format"):
