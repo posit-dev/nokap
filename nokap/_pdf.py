@@ -5,8 +5,9 @@ import json
 from typing import Any
 
 from ._diagnostics import check_element_size
+from ._screenshot import inline_image, screenshot_clip
 from ._session import Session
-from ._types import ClipRect, Expand, PaperSize, PDFOptions
+from ._types import ClipRect, Expand, ImageFormat, PaperSize, PDFOptions
 
 # CSS pixels per inch (the CSS standard)
 _CSS_PX_PER_INCH = 96.0
@@ -311,3 +312,35 @@ def capture_element_pdf(
             session.evaluate(cleanup_js)
         except Exception:
             pass
+
+
+def pdf_preview(
+    session: Session,
+    *,
+    element: bool,
+    selector: str | list[str] | None = None,
+    cliprect: tuple[float, float, float, float] | None = None,
+    expand: int | tuple[int, int, int, int] = 0,
+    page_size: PaperSize = "letter",
+    margins: float | tuple[float, float, float, float] = 0.5,
+    landscape: bool = False,
+    max_size: int | None = None,
+) -> tuple[bytes, ImageFormat]:
+    """
+    An image of the PDF just printed, to show a model: a screenshot with the
+    print styles, of the element for an `element` PDF, or else of the first
+    page's printable area. No bigger than `max_size` on its long edge.
+    """
+    session._send("Emulation.setEmulatedMedia", {"media": "print"})
+    if element:
+        clip = screenshot_clip(session, selector, cliprect, expand, check=False)
+    else:
+        opts = PDFOptions.from_page_size(page_size, margins, landscape)
+        width, height = opts.paper_width, opts.paper_height
+        if landscape:
+            width, height = height, width
+        width = (width - opts.margin_left - opts.margin_right) * _CSS_PX_PER_INCH
+        height = (height - opts.margin_top - opts.margin_bottom) * _CSS_PX_PER_INCH
+        session.set_viewport(round(width), round(height))
+        clip = ClipRect(x=0, y=0, width=width, height=height)
+    return inline_image(session, clip, "png", max_size=max_size)
