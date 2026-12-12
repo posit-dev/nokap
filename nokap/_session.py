@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
+import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from typing import Any
+from urllib.parse import urlsplit
 
 from ._cdp import SyncCDP
 from ._diagnostics import Diagnostic, PageMonitor
@@ -31,31 +35,49 @@ class Session:
         Initial viewport width in pixels.
     height
         Initial viewport height in pixels.
+    isolated
+        Create the tab inside a temporary browser context that is disposed when
+        the session closes or the CDP client disconnects.
     """
 
     def __init__(
-        self, cdp: SyncCDP | SyncPipeCDP, width: int = 992, height: int = 744
+        self,
+        cdp: SyncCDP | SyncPipeCDP,
+        width: int = 992,
+        height: int = 744,
+        *,
+        isolated: bool = False,
     ) -> None:
         self._cdp = cdp
         self._session_id: str | None = None
         self._target_id: str | None = None
+        self._context_id: str | None = None
         self._width = width
         self._height = height
         self._device_scale_factor = 1.0
         self._closed = False
         self._monitor: PageMonitor | None = None
+        self._fetch_listener: Callable[[dict[str, Any]], None] | None = None
 
         try:
+            if isolated:
+                result = self._cdp.send(
+                    "Target.createBrowserContext", {"disposeOnDetach": True}
+                )
+                self._context_id = result["browserContextId"]
             self._create()
         except BaseException:
-            # Don't leave a half-made tab open
+            # Don't leave a half-made tab or context behind
             self.close()
             raise
 
     def _create(self) -> None:
         """Create a new target (tab) and attach to it."""
         # Create a new blank tab
-        result = self._cdp.send("Target.createTarget", {"url": "about:blank"})
+        params = {"url": "about:blank"}
+        if self._context_id is not None:
+            params["browserContextId"] = self._context_id
+        result = self._cdp.send("Target.createTarget", params)
         target_id: str = result["targetId"]
         self._target_id = target_id
 
@@ -124,27 +146,71 @@ class Session:
         PageLoadTimeout
             If the page doesn't get there in time.
         """
+        display_url = "data:<inline HTML>" if url.startswith("data:") else url
         deadline = time.monotonic() + timeout
         self.monitor.navigating(url)
         try:
             # Chrome replies once the response has arrived, which can be slow
             result = self._send("Page.navigate", {"url": url}, timeout=timeout)
         except COMMAND_TIMEOUTS:
-            raise PageLoadTimeout(url, timeout) from None
+            raise PageLoadTimeout(display_url, timeout) from None
         if "errorText" in result:
-            raise NavigationError(url, result["errorText"])
+            raise NavigationError(display_url, result["errorText"])
         loader_id = result.get("loaderId", "")
 
         if wait_until == "domcontentloaded":
             if not self.monitor.wait_lifecycle(loader_id, "DOMContentLoaded", deadline):
-                raise PageLoadTimeout(url, timeout, "the DOMContentLoaded event")
+                raise PageLoadTimeout(
+                    display_url, timeout, "the DOMContentLoaded event"
+                )
             return
         if not self.monitor.wait_lifecycle(loader_id, "load", deadline):
-            raise PageLoadTimeout(url, timeout)
+            raise PageLoadTimeout(display_url, timeout)
         if wait_until == "networkidle" and not self.monitor.wait_network_idle(deadline):
             raise PageLoadTimeout(
-                url, timeout, _idle_condition(self.monitor.open_requests())
+                display_url, timeout, _idle_condition(self.monitor.open_requests())
             )
+
+    def serve_html(self, url: str, html: str) -> None:
+        """
+        Answer this tab's requests for `url` with `html`, and any others on its
+        origin with a 404.
+
+        This is how a browser elsewhere loads HTML it has no file for. Unlike a
+        `data:` URL, it isn't limited to 2 MB, and the page has a real origin, so
+        storage and cookies work. Call it before navigating to `url`.
+        """
+        parts = urlsplit(url)
+        origin = f"{parts.scheme}://{parts.netloc}"
+        body = base64.b64encode(html.encode("utf-8")).decode("ascii")
+
+        def reply(params: dict[str, Any]) -> None:
+            found = params["request"]["url"] == url
+            try:
+                self._send(
+                    "Fetch.fulfillRequest",
+                    {
+                        "requestId": params["requestId"],
+                        "responseCode": 200 if found else 404,
+                        "responseHeaders": [
+                            {
+                                "name": "Content-Type",
+                                "value": "text/html; charset=utf-8",
+                            }
+                        ],
+                        "body": body if found else "",
+                    },
+                )
+            except Exception:
+                pass  # The tab has closed
+
+        def on_paused(params: dict[str, Any]) -> None:
+            # Listeners can't wait for a reply, so answer from another thread
+            threading.Thread(target=reply, args=(params,), daemon=True).start()
+
+        self._fetch_listener = on_paused
+        self._cdp.on("Fetch.requestPaused", on_paused, session_id=self._session_id)
+        self._send("Fetch.enable", {"patterns": [{"urlPattern": f"{origin}/*"}]})
 
     def set_viewport(
         self,
@@ -335,11 +401,21 @@ class Session:
         self._closed = True
         if self._monitor is not None:
             self._monitor.close()
-        if self._target_id:
-            try:
+        if self._fetch_listener is not None:
+            self._cdp.off(
+                "Fetch.requestPaused", self._fetch_listener, session_id=self._session_id
+            )
+        try:
+            # Disposing a context closes its tabs too
+            if self._context_id is not None:
+                self._cdp.send(
+                    "Target.disposeBrowserContext",
+                    {"browserContextId": self._context_id},
+                )
+            elif self._target_id:
                 self._cdp.send("Target.closeTarget", {"targetId": self._target_id})
-            except Exception:
-                pass
+        except Exception:
+            pass
 
     def __enter__(self) -> Session:
         return self

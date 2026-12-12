@@ -11,6 +11,7 @@ from threading import Event, Thread
 import pytest
 
 import nokap
+from nokap._cdp import SyncCDP
 
 pytestmark = pytest.mark.integration
 
@@ -248,6 +249,93 @@ def test_renderer_does_not_restart_closed_browser(
         with pytest.raises(nokap.NokapError, match="not running"):
             renderer.from_html(HTML, tmp_path / "unexpected.png")
         assert renderer.browser is browser and not browser.is_alive()
+
+
+def test_remote_renderer_captures_and_leaves_browser_running(
+    tmp_path: Path, chrome_path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with (
+        nokap.Chrome(chrome_path, transport="websocket") as browser,
+        SyncCDP(browser.ws_url) as inspector,
+    ):
+
+        def page_ids() -> set[str]:
+            return {
+                target["targetId"]
+                for target in inspector.send("Target.getTargets")["targetInfos"]
+                if target["type"] == "page"
+            }
+
+        original_pages = page_ids()
+        assert original_pages
+        original_contexts = inspector.send("Target.getBrowserContexts")[
+            "browserContextIds"
+        ]
+        # Launch settings are irrelevant to a borrowed browser.
+        monkeypatch.setenv("NOKAP_TRANSPORT", "invalid")
+        with nokap.Renderer(cdp_url=browser.ws_url) as renderer:
+            capture = renderer.capture(html=HTML, selector="#target")
+            assert capture.data.startswith(b"\x89PNG")
+            assert capture.path is None and capture.url is None
+            with pytest.raises(ValueError, match="requires an HTTP"):
+                renderer.capture("file:///private.html")
+            output = tmp_path / "remote.png"
+            assert renderer.from_html(HTML, output, selector="#target") == output
+            assert_color(output, (0, 255, 0))
+            pdf = tmp_path / "remote.pdf"
+            nokap.from_html(HTML, pdf, renderer=renderer, selector="#target")
+            assert pdf.read_bytes().startswith(b"%PDF-")
+            with pytest.raises(ValueError, match="requires an HTTP"):
+                renderer.webshot(tmp_path / "private.html")
+            with pytest.raises(ValueError, match="requires an HTTP"):
+                renderer.webshot("file:///private.html")
+            with pytest.raises(nokap.SelectorError):
+                renderer.from_html(HTML, output, selector="#missing")
+            assert (
+                inspector.send("Target.getBrowserContexts")["browserContextIds"]
+                == original_contexts
+            )
+
+        assert browser.is_alive()
+        assert page_ids() == original_pages
+        with pytest.raises(RuntimeError, match="closed"):
+            renderer.from_html(HTML, output)
+
+
+def test_remote_renderer_serves_html(chrome_path: str) -> None:
+    box = '<div id="box" style="width:30px;height:10px;background:teal"></div>'
+    with (
+        nokap.Chrome(chrome_path, transport="websocket") as browser,
+        nokap.Renderer(cdp_url=browser.ws_url) as renderer,
+    ):
+        # More than a data: URL can hold
+        large = renderer.capture(
+            html=box + f"<!--{'x' * 3_000_000}-->", selector="#box"
+        )
+        assert (large.width, large.height) == (30, 10)
+        assert large.diagnostics == ()
+
+        # The page has an origin of its own, so storage works
+        renderer.capture(
+            html=box,
+            wait_js="(localStorage.setItem('k', '1'), isSecureContext)",
+            timeout=5,
+        )
+
+        cap = renderer.capture(
+            html=f'{box}\n<img src="logo.png">\n<script>\nmissing();\n</script>'
+        )
+        assert len(cap.diagnostics) == 2
+        image = next(d for d in cap.diagnostics if d.kind == "request")
+        error = next(d for d in cap.diagnostics if d.kind != "request")
+        assert error.message == (
+            "Uncaught ReferenceError: missing is not defined (the HTML, line 4)"
+        )
+        assert image.severity == "error"
+        assert image.hint is not None and "remote browser" in image.hint
+
+        # Schemes aren't case-sensitive
+        assert renderer.capture("DATA:text/html,<p>x</p>").width > 0
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable fixture")

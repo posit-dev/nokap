@@ -46,6 +46,27 @@ with nokap.Renderer() as renderer:
 
 Construction launches Chrome, and leaving the block closes the browser and connection. Use separate renderer instances when tasks need independent browser settings. Each gets a separate temporary profile by default, including when using WebSockets.
 
+## Connect to a running browser
+
+If your report job already has an administrator-provisioned Chromium browser, pass its browser-level CDP WebSocket address as `cdp_url`. This also works when the browser runs in a separate container. The address is the `webSocketDebuggerUrl` that the browser reports at `/json/version` (for example, `http://chrome:9222/json/version`); it looks like `ws://chrome:9222/devtools/browser/<id>`. A page's address, with `/devtools/page/` in it, won't do. Use an endpoint that supports creating browser contexts, and keep the full address private. For connections beyond a trusted local network, use `wss://`.
+
+```{python}
+#| eval: false
+import os
+
+import nokap
+
+report = "<table><tr><th>Region</th><th>Total</th></tr><tr><td>North</td><td>12</td></tr></table>"
+
+with nokap.Renderer(cdp_url=os.environ["REPORT_CHROME_CDP_URL"]) as renderer:
+    renderer.from_html(report, "report.png", selector="table")
+    renderer.from_html(report, "report.pdf", selector="table")
+```
+
+Each capture opens a temporary browser context, so it starts without cookies from the existing browser profile. Closing the renderer disconnects and leaves the browser running. Its operator manages startup and shutdown. The `browser` property and local Chrome launch options are unavailable in this mode.
+
+`from_html()` sends the document to the browser, which loads it from an address of nokap's own, so pages of any size work and scripts can use storage. The browser can't see your files, though, so relative paths to images or stylesheets have nothing to load from. Each one is reported in `Capture.diagnostics` with a hint. Use inline styles, embedded images, or URLs the remote browser can reach. To capture a page with `webshot()`, use an HTTP, HTTPS, or data URL that the remote browser can reach; local files and `file://` URLs are refused. PDF output needs a headless browser at the other end. Supply only pages and content you are authorized to send to that browser.
+
 ## Minimize Delay
 
 The default `delay=0.2` adds 200ms per capture. For static HTML content (no animations, no lazy loading), set it to zero:

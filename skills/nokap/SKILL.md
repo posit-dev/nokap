@@ -81,9 +81,11 @@ Takes the same options as `webshot()`, from a URL or (with `html=`) an HTML stri
 
 A `Capture` has `data` (bytes), `format`, `mime_type`, `width` and `height` (pixels, or points for a PDF), `url` (None for HTML), `path`, `timing` (seconds for `launch`, `navigate`, `wait`, `capture`), and `diagnostics`. Its methods are `save(file)`, `base64()`, `data_url()` and `to_dict(data=False)`.
 
-### `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None)`
+### `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None, cdp_url=None)`
 
 Starts Chrome and connects immediately. Reuse its `webshot()`, `from_html()` and `capture()` methods, or pass it as `renderer=` to module functions. `renderer.browser` exposes the underlying `Chrome`. Browser environment settings are read at construction; use separate instances for independent tasks or settings.
+
+With `cdp_url` (a browser-level `ws://` or `wss://` address, the `webSocketDebuggerUrl` from `/json/version`), it borrows a running browser instead: no launch options, no `renderer.browser`, and closing only disconnects. Each capture gets a fresh browser context. The remote browser can't see local files, so `webshot()` needs an HTTP, HTTPS or data URL, and relative paths in `from_html()` HTML don't load (they show up in `diagnostics`).
 
 Use a context manager or call `renderer.close()` to close its browser and connection. Closing is repeat-safe and final. A closed renderer or one whose browser has exited raises on capture; construct a new renderer to continue.
 

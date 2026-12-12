@@ -110,7 +110,8 @@ class PageMonitor:
         self._dropped = 0
         # The page's URL, after any redirects, for telling its own resources apart
         self.document_url: str | None = None
-        # The temporary file of an `html=` capture, named "the HTML" in messages
+        # Where the HTML of an `html=` capture is loaded from (a temporary file,
+        # or nokap's own URL on a remote browser), named "the HTML" in messages
         self.html_url: str | None = None
         listeners = {
             "Page.lifecycleEvent": self._on_lifecycle,
@@ -270,16 +271,21 @@ class PageMonitor:
         if urlsplit(url).path == "/favicon.ico":
             return
         hint = None
-        if (
-            self.html_url is not None
-            and url.startswith("file:")
-            and url.rsplit("/", 1)[0] == self.html_url.rsplit("/", 1)[0]
+        if self.html_url is not None and url.startswith(
+            self.html_url.rsplit("/", 1)[0] + "/"
         ):
-            hint = (
-                "Relative paths in HTML from a string resolve against a "
-                "temporary directory, so they don't load. Use absolute paths "
-                "or URLs instead."
-            )
+            if self.html_url.startswith("file:"):
+                hint = (
+                    "Relative paths in HTML from a string resolve against a "
+                    "temporary directory, so they don't load. Use absolute "
+                    "paths or URLs instead."
+                )
+            else:
+                hint = (
+                    "Relative paths in HTML from a string have nothing to load "
+                    "from on a remote browser. Use URLs the browser can reach, "
+                    "or put the resource in the HTML."
+                )
         # The page's own resources matter; third-party ones may well not
         severity: Severity = "error" if self._same_origin(url) else "warning"
         self.add(

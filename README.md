@@ -190,7 +190,9 @@ with nokap.Renderer(extra_args=["--lang=de"]) as renderer:
     print(renderer.browser.transport)
 ```
 
-The constructor is `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None)`. Its `webshot()`, `from_html()` and `capture()` methods accept the same capture options as the module functions. `renderer.browser` exposes the underlying `Chrome`, including its `pid` and `transport`.
+The constructor is `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None, cdp_url=None)`. Its `webshot()`, `from_html()` and `capture()` methods accept the same capture options as the module functions. `renderer.browser` exposes the underlying `Chrome`, including its `pid` and `transport`.
+
+To use a browser that is already running, perhaps in another container, pass its browser-level CDP address as `cdp_url` (the `webSocketDebuggerUrl` from `/json/version`). nokap then launches nothing, gives each capture a fresh browser context, and only disconnects on close. The remote browser can't see your files, so capture URLs it can reach, or HTML strings with their resources embedded.
 
 <p align="center">
   <picture>
