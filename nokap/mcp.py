@@ -1,17 +1,36 @@
+"""
+The nokap MCP server. Run it with `nokap-mcp` or `python -m nokap.mcp`; it
+talks to the client on stdin and stdout.
+"""
+
 from __future__ import annotations
 
 import json
 import subprocess
 import sys
 import tempfile
+import threading
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, cast
 
-from mcp.server import Server
+import anyio
+import anyio.to_thread
+
+try:
+    from mcp.server import Server
+except ImportError as error:  # pragma: no cover
+    raise ImportError(
+        "The nokap MCP server needs the mcp package: pip install 'nokap[mcp]'"
+    ) from error
 from mcp.types import (
+    BlobResourceContents,
     Completion,
     CompletionArgument,
+    EmbeddedResource,
     GetPromptResult,
+    ImageContent,
     Prompt,
     PromptArgument,
     PromptMessage,
@@ -23,16 +42,77 @@ from mcp.types import (
 )
 from pydantic import AnyUrl
 
+from nokap import _api
+from nokap._api import Renderer
 from nokap._capture import Capture
+from nokap._errors import ConnectionError_
 from nokap._types import PaperSize
 
-server = Server("nokap")
+# What a tool can return
+_Content = TextContent | ImageContent | EmbeddedResource
+
+# The browser the tools capture with: started by the first capture, kept for
+# the ones after, and replaced if it stops
+_renderer: Renderer | None = None
+_renderer_lock = threading.Lock()
+
+
+def _get_renderer() -> Renderer:
+    """The server's renderer, started if there isn't a running one."""
+    global _renderer
+    with _renderer_lock:
+        if _renderer is not None and not _renderer.browser.is_alive():
+            _renderer.close()
+            _renderer = None
+        if _renderer is None:
+            renderer = Renderer()
+            # Captures run side by side, so none should see another's cookies
+            renderer._isolated = True  # pyright: ignore[reportPrivateUsage]
+            _renderer = renderer
+        return _renderer
+
+
+def _discard_renderer(renderer: Renderer) -> None:
+    """Close `renderer`, so the next capture starts another."""
+    global _renderer
+    with _renderer_lock:
+        if _renderer is renderer:
+            _renderer = None
+    renderer.close()
+
+
+def _close_renderer() -> None:
+    """Close the server's renderer, if it has one."""
+    global _renderer
+    with _renderer_lock:
+        renderer, _renderer = _renderer, None
+    if renderer is not None:
+        renderer.close()
+
+
+@asynccontextmanager
+async def _lifespan(_: Server[dict[str, Any], Any]) -> AsyncGenerator[dict[str, Any]]:
+    """Close the server's browser when the server stops."""
+    try:
+        yield {}
+    finally:
+        # Close it even when the server is stopped by cancellation
+        with anyio.CancelScope(shield=True):
+            await anyio.to_thread.run_sync(_close_renderer)
+
+
+server = Server("nokap", lifespan=_lifespan)
 server.instructions = (
     "You are connected to the nokap MCP server for capturing screenshots and "
     "PDFs from web pages, local HTML files, or raw HTML strings using headless "
-    "Chrome. Use `doctor` to verify Chrome is available before capturing. "
-    "Use `screenshot_url` for live web pages, `screenshot_html` for raw HTML "
-    "strings, and `generate_pdf` for PDF output."
+    "Chrome. Use `screenshot_url` for web pages and local files, "
+    "`screenshot_html` for raw HTML strings, and `generate_pdf` for PDF output. "
+    "Each returns the image for you to look at (scaled down to `max_size` if "
+    "the capture is bigger), and a JSON summary with the saved file's path and "
+    "full size, the time taken, and any problems noticed, such as script errors "
+    "or failed requests. The browser stays running between captures, and each "
+    "capture starts without cookies or storage. If a capture fails, `doctor` "
+    "checks whether Chrome is available."
 )
 
 
@@ -84,9 +164,77 @@ def _wait_options(arguments: dict[str, Any]) -> dict[str, Any]:
     return {name: arguments[name] for name in _WAIT_OPTIONS if name in arguments}
 
 
-def _diagnostics(capture: Capture) -> list[dict[str, Any]]:
-    """The problems noticed during a capture, for the tool's result."""
-    return [diagnostic.to_dict() for diagnostic in capture.diagnostics]
+# The long edge of an image a vision model takes without scaling it down
+_MAX_SIZE = 1568
+
+
+def _max_size_property(shown: str) -> dict[str, Any]:
+    """The `max_size` option, for a tool that returns `shown`."""
+    return {
+        "max_size": {
+            "type": "integer",
+            "description": (
+                f"Largest width or height of {shown}, in pixels. A bigger one "
+                "is drawn smaller for you, and the saved file keeps its full "
+                "size. 0 for no limit."
+            ),
+            "default": _MAX_SIZE,
+            "minimum": 0,
+        }
+    }
+
+
+def _capture(arguments: dict[str, Any], **options: Any) -> tuple[Capture, Capture]:
+    """Capture with the server's renderer, and make the image to return."""
+    renderer = _get_renderer()
+    try:
+        result, image = _api._capture(  # pyright: ignore[reportPrivateUsage]
+            renderer=renderer,
+            inline=arguments.get("max_size", _MAX_SIZE),
+            **options,
+            **_wait_options(arguments),
+        )
+    except ConnectionError_:
+        # The browser is gone, or unreachable; the next capture starts another
+        _discard_renderer(renderer)
+        raise
+    assert image is not None
+    return result, image
+
+
+def _success(
+    result: Capture, image: Capture, note: str | None = None, **details: Any
+) -> list[_Content]:
+    """The JSON summary of a capture, then the image to look at."""
+    summary: dict[str, Any] = {"status": "success", **result.to_dict(), **details}
+    summary["image"] = {
+        "format": image.format,
+        "width": image.width,
+        "height": image.height,
+    }
+    notes = [note] if note else []
+    scaled = (image.width, image.height) != (result.width, result.height)
+    if scaled and result.format != "pdf":
+        notes.append(
+            f"The image shown is scaled down to {image.width}x{image.height}; "
+            f"the file has the full {result.width}x{result.height}."
+        )
+    if image.format == "webp" and result.format != "webp":
+        notes.append("The image shown is a WebP, as a PNG would be over 1 MB.")
+    if notes:
+        summary["note"] = " ".join(notes)
+    return [
+        TextContent(type="text", text=json.dumps(summary)),
+        ImageContent(type="image", data=image.base64(), mimeType=image.mime_type),
+    ]
+
+
+def _failure(error: Exception) -> list[_Content]:
+    return [
+        TextContent(
+            type="text", text=json.dumps({"status": "error", "error": str(error)})
+        )
+    ]
 
 
 @server.list_tools()  # type: ignore[reportUntypedFunctionDecorator]
@@ -95,9 +243,11 @@ async def list_tools() -> list[Tool]:
         Tool(
             name="screenshot_url",
             description=(
-                "Capture a screenshot of a web page or local HTML file. "
-                "Returns the screenshot as a base64-encoded image and saves "
-                "it to disk. Supports targeting specific elements via CSS "
+                "Capture a screenshot of a web page or local HTML file, and "
+                "save it to `file`. Returns a JSON summary (the file's path and "
+                "full size, the time taken, and any problems noticed on the "
+                "page), then the image to look at, scaled down to max_size if "
+                "bigger. Supports targeting specific elements via CSS "
                 "selectors, viewport configuration, and zoom for high-DPI output."
             ),
             inputSchema={
@@ -161,6 +311,7 @@ async def list_tools() -> list[Tool]:
                         "default": 0.2,
                     },
                     **_WAIT_PROPERTIES,
+                    **_max_size_property("the image returned"),
                 },
                 "required": ["url"],
             },
@@ -171,7 +322,10 @@ async def list_tools() -> list[Tool]:
                 "Capture a screenshot from a raw HTML string. Renders the HTML "
                 "in a headless browser and captures the result. Ideal for "
                 "converting generated HTML (from Great Tables, Plotly, custom "
-                "templates) to images. Returns the file path of the saved image."
+                "templates) to images. Saves the image to `file`, and returns "
+                "a JSON summary (the file's path and full size, the time taken, "
+                "and any problems noticed), then the image to look at, scaled "
+                "down to max_size if bigger."
             ),
             inputSchema={
                 "type": "object",
@@ -231,6 +385,7 @@ async def list_tools() -> list[Tool]:
                         "default": 0.2,
                     },
                     **_WAIT_PROPERTIES,
+                    **_max_size_property("the image returned"),
                 },
                 "required": ["html"],
             },
@@ -241,7 +396,10 @@ async def list_tools() -> list[Tool]:
                 "Generate a PDF from a URL, local file, or raw HTML string. "
                 "Supports full-page PDFs with standard paper sizes and "
                 "element-bounded PDFs sized exactly to a selected element. "
-                "Element-bounded PDFs preserve selectable text."
+                "Element-bounded PDFs preserve selectable text. Saves the PDF "
+                "to `file`, and returns a JSON summary, the PDF itself, and a "
+                "preview image of its first page (or the element) to look at, "
+                "drawn by Chrome with the page's print styles."
             ),
             inputSchema={
                 "type": "object",
@@ -327,6 +485,7 @@ async def list_tools() -> list[Tool]:
                         "default": 0.2,
                     },
                     **_WAIT_PROPERTIES,
+                    **_max_size_property("the preview image"),
                 },
                 "required": ["source"],
             },
@@ -347,186 +506,108 @@ async def list_tools() -> list[Tool]:
 
 
 @server.call_tool()  # type: ignore[reportUntypedFunctionDecorator]
-async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
-    if name == "screenshot_url":
-        return _handle_screenshot_url(arguments)
-    elif name == "screenshot_html":
-        return _handle_screenshot_html(arguments)
-    elif name == "generate_pdf":
-        return _handle_generate_pdf(arguments)
-    elif name == "doctor":
-        return _handle_doctor(arguments)
-    raise ValueError(f"Unknown tool: {name}")
+async def call_tool(name: str, arguments: dict[str, Any]) -> list[_Content]:
+    handler = _HANDLERS.get(name)
+    if handler is None:
+        raise ValueError(f"Unknown tool: {name}")
+    # In a worker thread, so the server can answer other requests meanwhile
+    return await anyio.to_thread.run_sync(handler, arguments, abandon_on_cancel=True)
 
 
-def _handle_screenshot_url(arguments: dict[str, Any]) -> list[TextContent]:
+def _handle_screenshot_url(arguments: dict[str, Any]) -> list[_Content]:
     """Handle the screenshot_url tool."""
-    import nokap
-
-    url: str = arguments["url"]
-    file: str = arguments.get("file", "screenshot.png")
-    selector: str | None = arguments.get("selector")
-    vwidth: int = arguments.get("vwidth", 992)
-    vheight: int = arguments.get("vheight", 744)
-    zoom: float = arguments.get("zoom", 1)
-    expand: int = arguments.get("expand", 0)
-    delay: float = arguments.get("delay", 0.2)
-
     try:
-        result = nokap.capture(
-            url,
-            file=file,
-            selector=selector,
-            vwidth=vwidth,
-            vheight=vheight,
-            zoom=zoom,
-            expand=expand,
-            delay=delay,
-            **_wait_options(arguments),
+        result, image = _capture(
+            arguments,
+            url=arguments["url"],
+            file=arguments.get("file", "screenshot.png"),
+            selector=arguments.get("selector"),
+            vwidth=arguments.get("vwidth", 992),
+            vheight=arguments.get("vheight", 744),
+            zoom=arguments.get("zoom", 1),
+            expand=arguments.get("expand", 0),
+            delay=arguments.get("delay", 0.2),
         )
-        return [
-            TextContent(
-                type="text",
-                text=json.dumps(
-                    {
-                        "status": "success",
-                        "file": str(result.path),
-                        "url": url,
-                        "selector": selector,
-                        "dimensions": f"{vwidth}x{vheight}",
-                        "zoom": zoom,
-                        "diagnostics": _diagnostics(result),
-                    }
-                ),
-            )
-        ]
+        return _success(result, image)
     except Exception as e:
-        return [
-            TextContent(
-                type="text",
-                text=json.dumps({"status": "error", "error": str(e)}),
-            )
-        ]
-    finally:
-        nokap.close()
+        return _failure(e)
 
 
-def _handle_screenshot_html(arguments: dict[str, Any]) -> list[TextContent]:
+def _handle_screenshot_html(arguments: dict[str, Any]) -> list[_Content]:
     """Handle the screenshot_html tool."""
-    import nokap
-
-    html: str = arguments["html"]
-    file: str = arguments.get("file", "screenshot.png")
-    selector: str = arguments.get("selector", "html")
-    vwidth: int = arguments.get("vwidth", 992)
-    vheight: int = arguments.get("vheight", 744)
-    zoom: float = arguments.get("zoom", 1)
-    expand: int = arguments.get("expand", 0)
-    delay: float = arguments.get("delay", 0.2)
-
     try:
-        result = nokap.capture(
-            html=html,
-            file=file,
-            selector=selector,
-            vwidth=vwidth,
-            vheight=vheight,
-            zoom=zoom,
-            expand=expand,
-            delay=delay,
-            **_wait_options(arguments),
+        result, image = _capture(
+            arguments,
+            html=arguments["html"],
+            file=arguments.get("file", "screenshot.png"),
+            selector=arguments.get("selector", "html"),
+            vwidth=arguments.get("vwidth", 992),
+            vheight=arguments.get("vheight", 744),
+            zoom=arguments.get("zoom", 1),
+            expand=arguments.get("expand", 0),
+            delay=arguments.get("delay", 0.2),
         )
-        return [
-            TextContent(
-                type="text",
-                text=json.dumps(
-                    {
-                        "status": "success",
-                        "file": str(result.path),
-                        "selector": selector,
-                        "dimensions": f"{vwidth}x{vheight}",
-                        "zoom": zoom,
-                        "diagnostics": _diagnostics(result),
-                    }
-                ),
-            )
-        ]
+        return _success(result, image)
     except Exception as e:
-        return [
-            TextContent(
-                type="text",
-                text=json.dumps({"status": "error", "error": str(e)}),
-            )
-        ]
-    finally:
-        nokap.close()
+        return _failure(e)
 
 
-def _handle_generate_pdf(arguments: dict[str, Any]) -> list[TextContent]:
+def _handle_generate_pdf(arguments: dict[str, Any]) -> list[_Content]:
     """Handle the generate_pdf tool."""
-    import nokap
     from nokap._utils import is_url
 
     source: str = arguments["source"]
-    file: str = arguments.get("file", "output.pdf")
     selector: str | None = arguments.get("selector")
     page_size = cast(PaperSize, arguments.get("page_size", "letter"))
     landscape: bool = arguments.get("landscape", False)
-    margins: float = arguments.get("margins", 0.5)
-    print_background: bool = arguments.get("print_background", False)
-    expand: int = arguments.get("expand", 0)
-    vwidth: int = arguments.get("vwidth", 992)
-    delay: float = arguments.get("delay", 0.2)
 
     try:
-        # Determine if source is a URL/path or raw HTML
-        is_html_string = not is_url(source) and not Path(source).exists()
-
         options: dict[str, Any] = {
-            "file": file,
+            "file": arguments.get("file", "output.pdf"),
             "format": "pdf",
-            "vwidth": vwidth,
-            "delay": delay,
+            "vwidth": arguments.get("vwidth", 992),
+            "delay": arguments.get("delay", 0.2),
             "page_size": page_size,
-            "margins": margins,
+            "margins": arguments.get("margins", 0.5),
             "landscape": landscape,
-            "print_background": print_background,
-            "expand": expand,
-            **_wait_options(arguments),
+            "print_background": arguments.get("print_background", False),
+            "expand": arguments.get("expand", 0),
         }
-        if is_html_string:
-            result = nokap.capture(html=source, selector=selector or "html", **options)
+        # Determine if source is a URL/path or raw HTML
+        if not is_url(source) and not Path(source).exists():
+            options |= {"html": source, "selector": selector or "html"}
         else:
-            result = nokap.capture(source, selector=selector, **options)
+            options |= {"url": source, "selector": selector}
+        result, image = _capture(arguments, **options)
 
-        mode = "element-bounded" if (selector and selector != "html") else "full-page"
-        return [
-            TextContent(
-                type="text",
-                text=json.dumps(
-                    {
-                        "status": "success",
-                        "file": str(result.path),
-                        "mode": mode,
-                        "page_size": page_size if mode == "full-page" else None,
-                        "landscape": landscape,
-                        "diagnostics": _diagnostics(result),
-                    }
-                ),
-            )
-        ]
+        element = bool(selector and selector != "html")
+        assert result.path is not None
+        content = _success(
+            result,
+            image,
+            note=(
+                "The image shown is a preview of the "
+                + ("element" if element else "first page's printable area")
+                + ", drawn by Chrome with the page's print styles."
+            ),
+            mode="element-bounded" if element else "full-page",
+            page_size=None if element else page_size,
+            landscape=landscape,
+        )
+        pdf = EmbeddedResource(
+            type="resource",
+            resource=BlobResourceContents(
+                uri=AnyUrl(result.path.as_uri()),
+                mimeType=result.mime_type,
+                blob=result.base64(),
+            ),
+        )
+        return [content[0], pdf, *content[1:]]
     except Exception as e:
-        return [
-            TextContent(
-                type="text",
-                text=json.dumps({"status": "error", "error": str(e)}),
-            )
-        ]
-    finally:
-        nokap.close()
+        return _failure(e)
 
 
-def _handle_doctor(arguments: dict[str, Any]) -> list[TextContent]:
+def _handle_doctor(arguments: dict[str, Any]) -> list[_Content]:
     """Handle the doctor tool: system readiness check."""
     from nokap._browser import find_chrome, is_headless_shell
     from nokap._errors import ChromeNotFoundError
@@ -571,9 +652,11 @@ def _handle_doctor(arguments: dict[str, Any]) -> list[TextContent]:
             with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
                 test_file = Path(f.name)
 
+            # With the browser the tools use, which this starts if need be
             nokap.from_html(
                 "<html><body><p>nokap test</p></body></html>",
                 test_file,
+                renderer=_get_renderer(),
             )
             results["test_capture"] = "success"
             results["test_file_size"] = test_file.stat().st_size
@@ -581,8 +664,6 @@ def _handle_doctor(arguments: dict[str, Any]) -> list[TextContent]:
         except Exception as e:
             results["test_capture"] = "failed"
             results["test_error"] = str(e)
-        finally:
-            nokap.close()
     else:
         results["test_capture"] = "skipped (no Chrome)"
 
@@ -590,6 +671,14 @@ def _handle_doctor(arguments: dict[str, Any]) -> list[TextContent]:
     results["status"] = "ready" if is_ready else "not ready"
 
     return [TextContent(type="text", text=json.dumps(results, indent=2))]
+
+
+_HANDLERS: dict[str, Callable[[dict[str, Any]], list[_Content]]] = {
+    "screenshot_url": _handle_screenshot_url,
+    "screenshot_html": _handle_screenshot_html,
+    "generate_pdf": _handle_generate_pdf,
+    "doctor": _handle_doctor,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -645,6 +734,13 @@ async def read_resource(uri: AnyUrl) -> str:
                     "Page load delay for JavaScript content",
                     "Diagnostics: script errors, failed requests, blank images",
                     "Expand/padding around selectors",
+                    "Images returned inline, scaled down to max_size (default "
+                    f"{_MAX_SIZE}) while the saved file keeps its full size",
+                    "PDFs returned as an embedded resource, with a preview "
+                    "image of the first page",
+                    "One browser kept running between captures, with each "
+                    "capture in its own browser context (no shared cookies or "
+                    "storage)",
                 ],
             },
             indent=2,
@@ -905,3 +1001,23 @@ async def handle_completion(
         total=len(matches),
         hasMore=len(matches) > 20,
     )
+
+
+# ---------------------------------------------------------------------------
+# Running the server
+# ---------------------------------------------------------------------------
+
+
+def main() -> None:
+    """Run the server on stdin and stdout, as an MCP client starts it."""
+    from mcp.server.stdio import stdio_server
+
+    async def run() -> None:
+        async with stdio_server() as (read, write):
+            await server.run(read, write, server.create_initialization_options())
+
+    anyio.run(run)
+
+
+if __name__ == "__main__":
+    main()
