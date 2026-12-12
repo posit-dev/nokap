@@ -66,6 +66,21 @@ The `zoom` parameter applies only to raster image output (PNG, JPEG, WebP). It i
 
 In general, `zoom=2` is a good default for images destined for documentation or presentations, balancing file size with crisp rendering on modern screens.
 
+### Limiting the Image Size
+
+A long page, or a big `zoom`, can make an image that's larger than you need. `max_size` caps the width and height, and `max_pixels` caps the area (width times height). A bigger image is drawn smaller by Chrome, keeping its proportions, so the text stays sharp rather than being blurred by resizing afterwards:
+
+```{python}
+#| eval: false
+# At most 1568 pixels on either edge: about right for an image a vision model will look at
+nokap.webshot("https://example.com", "page.png", zoom=2, max_size=1568)
+
+# At most a million pixels
+nokap.webshot("https://example.com", "page.png", max_pixels=1_000_000)
+```
+
+An image already within the limits is unchanged. Both are ignored for PDF output.
+
 ## Waiting for the Page
 
 By default, nokap captures once the page's load event has fired, its web fonts have loaded and the final frame is drawn, and then waits `delay` seconds more (`0.2` by default). That's right for static pages. Content that JavaScript draws later, such as a chart that fetches its data or a table filled in by a framework, needs a wait that knows what it's waiting for.
