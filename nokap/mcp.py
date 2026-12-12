@@ -23,6 +23,7 @@ from mcp.types import (
 )
 from pydantic import AnyUrl
 
+from nokap._capture import Capture
 from nokap._types import PaperSize
 
 server = Server("nokap")
@@ -38,6 +39,54 @@ server.instructions = (
 # ---------------------------------------------------------------------------
 # Tools
 # ---------------------------------------------------------------------------
+
+# The waiting options, the same for each capture tool
+_WAIT_PROPERTIES: dict[str, Any] = {
+    "wait_for": {
+        "type": "string",
+        "description": (
+            "CSS selector to wait for before capturing: it must match a visible "
+            "element. Use it for content drawn by JavaScript, such as charts."
+        ),
+    },
+    "wait_until": {
+        "type": "string",
+        "description": (
+            "Page event to wait for: 'load' (default), 'domcontentloaded', or "
+            "'networkidle' (the load event, then half a second without network "
+            "requests)."
+        ),
+        "enum": ["load", "domcontentloaded", "networkidle"],
+        "default": "load",
+    },
+    "wait_js": {
+        "type": "string",
+        "description": (
+            "JavaScript expression to wait for until it's truthy, such as "
+            "'window.chartReady === true'. A Promise is awaited."
+        ),
+    },
+    "timeout": {
+        "type": "number",
+        "description": (
+            "Seconds to wait for the page to load and for wait_for / wait_js. "
+            "If they don't hold in time, the error names the one that didn't."
+        ),
+        "default": 30,
+    },
+}
+
+_WAIT_OPTIONS = tuple(_WAIT_PROPERTIES)
+
+
+def _wait_options(arguments: dict[str, Any]) -> dict[str, Any]:
+    """The waiting options given to a tool."""
+    return {name: arguments[name] for name in _WAIT_OPTIONS if name in arguments}
+
+
+def _diagnostics(capture: Capture) -> list[dict[str, Any]]:
+    """The problems noticed during a capture, for the tool's result."""
+    return [diagnostic.to_dict() for diagnostic in capture.diagnostics]
 
 
 @server.list_tools()  # type: ignore[reportUntypedFunctionDecorator]
@@ -105,11 +154,13 @@ async def list_tools() -> list[Tool]:
                     "delay": {
                         "type": "number",
                         "description": (
-                            "Seconds to wait after page load before capturing. "
-                            "Increase for JavaScript-heavy pages."
+                            "Seconds to wait after the page loads (and any "
+                            "wait_for / wait_js) before capturing. For content "
+                            "drawn by JavaScript, prefer wait_for or wait_js."
                         ),
                         "default": 0.2,
                     },
+                    **_WAIT_PROPERTIES,
                 },
                 "required": ["url"],
             },
@@ -174,10 +225,12 @@ async def list_tools() -> list[Tool]:
                     "delay": {
                         "type": "number",
                         "description": (
-                            "Seconds to wait after page load before capturing."
+                            "Seconds to wait after the page loads (and any "
+                            "wait_for / wait_js) before capturing."
                         ),
                         "default": 0.2,
                     },
+                    **_WAIT_PROPERTIES,
                 },
                 "required": ["html"],
             },
@@ -268,10 +321,12 @@ async def list_tools() -> list[Tool]:
                     "delay": {
                         "type": "number",
                         "description": (
-                            "Seconds to wait after page load before generating."
+                            "Seconds to wait after the page loads (and any "
+                            "wait_for / wait_js) before generating."
                         ),
                         "default": 0.2,
                     },
+                    **_WAIT_PROPERTIES,
                 },
                 "required": ["source"],
             },
@@ -318,15 +373,16 @@ def _handle_screenshot_url(arguments: dict[str, Any]) -> list[TextContent]:
     delay: float = arguments.get("delay", 0.2)
 
     try:
-        result_path = nokap.webshot(
+        result = nokap.capture(
             url,
-            file,
+            file=file,
             selector=selector,
             vwidth=vwidth,
             vheight=vheight,
             zoom=zoom,
             expand=expand,
             delay=delay,
+            **_wait_options(arguments),
         )
         return [
             TextContent(
@@ -334,11 +390,12 @@ def _handle_screenshot_url(arguments: dict[str, Any]) -> list[TextContent]:
                 text=json.dumps(
                     {
                         "status": "success",
-                        "file": str(result_path),
+                        "file": str(result.path),
                         "url": url,
                         "selector": selector,
                         "dimensions": f"{vwidth}x{vheight}",
                         "zoom": zoom,
+                        "diagnostics": _diagnostics(result),
                     }
                 ),
             )
@@ -368,15 +425,16 @@ def _handle_screenshot_html(arguments: dict[str, Any]) -> list[TextContent]:
     delay: float = arguments.get("delay", 0.2)
 
     try:
-        result_path = nokap.from_html(
-            html,
-            file,
+        result = nokap.capture(
+            html=html,
+            file=file,
             selector=selector,
             vwidth=vwidth,
             vheight=vheight,
             zoom=zoom,
             expand=expand,
             delay=delay,
+            **_wait_options(arguments),
         )
         return [
             TextContent(
@@ -384,10 +442,11 @@ def _handle_screenshot_html(arguments: dict[str, Any]) -> list[TextContent]:
                 text=json.dumps(
                     {
                         "status": "success",
-                        "file": str(result_path),
+                        "file": str(result.path),
                         "selector": selector,
                         "dimensions": f"{vwidth}x{vheight}",
                         "zoom": zoom,
+                        "diagnostics": _diagnostics(result),
                     }
                 ),
             )
@@ -423,32 +482,22 @@ def _handle_generate_pdf(arguments: dict[str, Any]) -> list[TextContent]:
         # Determine if source is a URL/path or raw HTML
         is_html_string = not is_url(source) and not Path(source).exists()
 
+        options: dict[str, Any] = {
+            "file": file,
+            "format": "pdf",
+            "vwidth": vwidth,
+            "delay": delay,
+            "page_size": page_size,
+            "margins": margins,
+            "landscape": landscape,
+            "print_background": print_background,
+            "expand": expand,
+            **_wait_options(arguments),
+        }
         if is_html_string:
-            result_path = nokap.from_html(
-                source,
-                file,
-                selector=selector or "html",
-                vwidth=vwidth,
-                delay=delay,
-                page_size=page_size,
-                margins=margins,
-                landscape=landscape,
-                print_background=print_background,
-                expand=expand,
-            )
+            result = nokap.capture(html=source, selector=selector or "html", **options)
         else:
-            result_path = nokap.webshot(
-                source,
-                file,
-                selector=selector,
-                vwidth=vwidth,
-                delay=delay,
-                page_size=page_size,
-                margins=margins,
-                landscape=landscape,
-                print_background=print_background,
-                expand=expand,
-            )
+            result = nokap.capture(source, selector=selector, **options)
 
         mode = "element-bounded" if (selector and selector != "html") else "full-page"
         return [
@@ -457,10 +506,11 @@ def _handle_generate_pdf(arguments: dict[str, Any]) -> list[TextContent]:
                 text=json.dumps(
                     {
                         "status": "success",
-                        "file": str(result_path),
+                        "file": str(result.path),
                         "mode": mode,
                         "page_size": page_size if mode == "full-page" else None,
                         "landscape": landscape,
+                        "diagnostics": _diagnostics(result),
                     }
                 ),
             )
@@ -591,7 +641,9 @@ async def read_resource(uri: AnyUrl) -> str:
                     "Element-bounded vector PDFs",
                     "Full-page PDFs with paper sizes",
                     "Custom viewport dimensions",
+                    "Waiting for a selector, a JavaScript condition or an idle network",
                     "Page load delay for JavaScript content",
+                    "Diagnostics: script errors, failed requests, blank images",
                     "Expand/padding around selectors",
                 ],
             },

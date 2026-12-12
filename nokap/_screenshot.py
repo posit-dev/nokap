@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import base64
+import json
 from typing import Any
 
+from ._diagnostics import LATE_CONTENT_HINT, Diagnostic, check_element_size
+from ._errors import CDPError
 from ._session import Session
 from ._types import ClipRect, Expand, ImageFormat
 
@@ -110,14 +113,13 @@ def capture_screenshot(
 
     if selector is not None:
         if isinstance(selector, str):
-            clip = session.get_element_bounds(selector)
+            bounds = session.get_element_bounds(selector)
         else:
-            clip = session.get_elements_union_bounds(selector)
+            bounds = session.get_elements_union_bounds(selector)
 
         # Apply expand
-        if expand:
-            exp = Expand.from_value(expand)
-            clip = _apply_expand(clip, exp)
+        clip = _apply_expand(bounds, Expand.from_value(expand)) if expand else bounds
+        check_element_size(session, selector, bounds, clip)
 
     elif cliprect is not None:
         clip = ClipRect(
@@ -137,3 +139,78 @@ def capture_screenshot(
     # Capture
     result = session._send("Page.captureScreenshot", params)
     return base64.b64decode(result["data"])
+
+
+# Decodes the image in the browser and returns its color if every pixel is
+# (nearly) the same and that's the page's background (or transparent), or null.
+# A solid element on a different background, such as a colored box, is fine.
+_SOLID_COLOR_JS = """
+(async (data, type, tolerance) => {
+    const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], {type}));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d", {willReadFrequently: true});
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const near = (p, q, offset = 0) => [0, 1, 2, 3].every(
+        k => Math.abs(p[offset + k] - q[k]) <= tolerance
+    );
+    const first = pixels.slice(0, 4);
+    for (let i = 4; i < pixels.length; i += 4) {
+        if (!near(pixels, first, i)) return null;
+    }
+    if (first[3] === 0) return Array.from(first);
+    // The page's background is the root's, else the body's, else white
+    const paint = color => {
+        const probe = new OffscreenCanvas(1, 1).getContext("2d");
+        probe.fillStyle = color;
+        probe.fillRect(0, 0, 1, 1);
+        return probe.getImageData(0, 0, 1, 1).data;
+    };
+    const background = el => el && paint(getComputedStyle(el).backgroundColor);
+    let page = background(document.documentElement);
+    if (!page || page[3] === 0) page = background(document.body);
+    if (!page || page[3] === 0) page = [255, 255, 255, 255];
+    return near(first, page) ? Array.from(first) : null;
+})(%s, %s, %d)
+"""
+
+# Images bigger than this many pixels aren't checked, to save time and memory
+_MAX_CHECKED_PIXELS = 25_000_000
+
+
+def check_blank(
+    session: Session, data: bytes, fmt: ImageFormat, width: int, height: int
+) -> None:
+    """Report an image that is all one color, which usually means nothing drew."""
+    if width * height > _MAX_CHECKED_PIXELS:
+        return
+    # Lossy formats aren't quite uniform even when the page is
+    tolerance = 0 if fmt == "png" else 4
+    expression = _SOLID_COLOR_JS % (
+        json.dumps(base64.b64encode(data).decode("ascii")),
+        json.dumps(f"image/{fmt}"),
+        tolerance,
+    )
+    try:
+        # A fresh world, so nothing the page has changed gets in the way
+        world = session._send(
+            "Page.createIsolatedWorld", {"frameId": session._target_id}
+        )
+        color = session.evaluate(
+            expression, await_promise=True, context_id=world["executionContextId"]
+        )
+    except (CDPError, RuntimeError):
+        return
+    if color is None:
+        return
+    r, g, b, a = color
+    name = "transparent" if a == 0 else f"#{r:02x}{g:02x}{b:02x}"
+    session.report(
+        Diagnostic(
+            "blank",
+            "error",
+            f"The image is blank: every pixel is {name}.",
+            hint=LATE_CONTENT_HINT,
+        )
+    )

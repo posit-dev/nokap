@@ -56,7 +56,12 @@ The format is determined by the file extension: `.png`, `.jpg`, or `.webp` for r
 | `--vwidth` | | Viewport width in pixels | `992` |
 | `--vheight` | | Viewport height in pixels | `744` |
 | `--zoom` | `-z` | Zoom/scale factor | `1.0` |
-| `--delay` | `-d` | Seconds to wait after page load | `0.2` |
+| `--delay` | `-d` | Seconds to wait after the page loads and the waits are done | `0.2` |
+| `--wait-for` | | Wait until this CSS selector matches a visible element | *(none)* |
+| `--wait-until` | | Page event to wait for: `load`, `domcontentloaded` or `networkidle` | `load` |
+| `--wait-js` | | Wait until this JavaScript expression is truthy (a Promise is awaited) | *(none)* |
+| `--timeout` | | Seconds to wait for the page to load and the waits to be done | `30` |
+| `--strict` | | Fail if the capture has a problem, such as a JavaScript error, a missing resource or a blank image | *(flag)* |
 | `--quality` | | JPEG or WebP quality, `0` to `100` | *(Chrome default)* |
 | `--useragent` | | Custom User-Agent string | *(Chrome default)* |
 | `--page-size` | | Paper size for PDF output | `letter` |
@@ -116,7 +121,20 @@ Landscape orientation with CSS backgrounds printed (useful for styled dashboards
 nokap webshot report.html report.pdf --landscape --print-background
 ```
 
-Add a delay for pages with lazy-loaded content or animations that need time to settle:
+Wait for content that JavaScript adds after the page loads, such as a chart, rather than guessing a delay:
+
+```bash
+nokap webshot dashboard.html chart.png -s "#chart" --wait-for "#chart svg"
+```
+
+Wait for a flag the page sets when it's ready, or for the network to go quiet:
+
+```bash
+nokap webshot report.html report.png --wait-js "window.reportReady === true"
+nokap webshot https://example.com page.png --wait-until networkidle --timeout 60
+```
+
+Add a delay for animations that need time to settle:
 
 ```bash
 nokap webshot https://example.com animated.png -d 2.0
@@ -218,7 +236,29 @@ $ nokap webshot page.html out.png -s "#missing"
 Error: No element matches selector: '#missing'
 ```
 
-Common errors include missing selectors (`SelectorError`), navigation failures (`NavigationError`), and Chrome not being found (`ChromeNotFoundError`). See the [Error Handling](21-error-handling.qmd) guide for the full taxonomy.
+Common errors include missing selectors (`SelectorError`), navigation failures (`NavigationError`), waits that time out (`PageLoadTimeout`), and Chrome not being found (`ChromeNotFoundError`). See the [Error Handling](21-error-handling.qmd) guide for the full taxonomy.
+
+### Warnings and `--strict`
+
+Problems that don't stop the capture, like a JavaScript error or a stylesheet that didn't load, are printed to stderr as warnings, after the path. The file is still written and the exit code is `0`:
+
+```bash
+$ nokap from-html report.html report.png
+/abs/path/report.png
+Warning: console.error: Missing data (the HTML, line 11)
+Warning: Uncaught ReferenceError: drawChart is not defined (the HTML, line 12)
+```
+
+`from-html` reads the file and renders its HTML, so the messages call it "the HTML"; the line numbers are the file's.
+
+With `--strict`, a problem of severity "error" (see [Diagnostics](21-error-handling.qmd#diagnostics)) fails the command instead: nothing is written and the exit code is `1`. Warnings, like console messages, are still just printed:
+
+```bash
+$ nokap from-html report.html report.png --strict
+Warning: console.error: Missing data (the HTML, line 11)
+Error: The capture has 1 problem:
+  - Uncaught ReferenceError: drawChart is not defined (the HTML, line 12)
+```
 
 ## Global Options
 
@@ -350,7 +390,7 @@ All other keys are optional and map directly to `webshot()` / `from_html()` para
 ]
 ```
 
-Available job keys: `url`, `html`, `file`, and every `webshot()` keyword: `selector`, `cliprect`, `expand`, `vwidth`, `vheight`, `zoom`, `delay`, `quality`, `useragent`, `page_size`, `margins`, `landscape`, `print_background`. HTML jobs can also set `encoding`. Give `cliprect` as a list of four numbers, and `margins` or `expand` as one number or a list of four, as in Python.
+Available job keys: `url`, `html`, `file`, and every `webshot()` keyword: `selector`, `cliprect`, `expand`, `vwidth`, `vheight`, `zoom`, `delay`, `wait_for`, `wait_until`, `wait_js`, `timeout`, `strict`, `quality`, `useragent`, `page_size`, `margins`, `landscape`, `print_background`. HTML jobs can also set `encoding`. Give `cliprect` as a list of four numbers, and `margins` or `expand` as one number or a list of four, as in Python.
 
 A job with a key that isn't on this list (a typo such as `"zoon"`, say) is skipped and counted as failed, and the message lists the valid keys.
 
@@ -382,19 +422,20 @@ nokap batch docs.json -o pdfs/ --page-size a4 --margins 0.75
 
 ### Error Handling
 
-Jobs that fail don't stop the batch. Each failure is reported inline and a summary is printed at the end:
+Jobs that fail don't stop the batch. Each failure is reported inline, as is each warning, and a summary is printed at the end:
 
 ```
   [1/4] https://example.com → output/example.png ... OK
   [2/4] https://bad-host.invalid → output/bad.png ... FAIL
        NavigationError: net::ERR_NAME_NOT_RESOLVED
   [3/4] report.html → output/report.pdf ... OK
+       Warning: console.error: Missing data for 2024 (file:///home/me/report.html, line 30)
   [4/4] (html string) → output/title.png ... OK
 
 Done: 3/4 succeeded, 1 failed.
 ```
 
-The exit code is `1` if any job fails, `0` if all succeed. This makes it easy to use in CI: the pipeline will flag partial failures without aborting mid-batch.
+The exit code is `1` if any job fails, `0` if all succeed. This makes it easy to use in CI: the pipeline will flag partial failures without aborting mid-batch. Add `--strict` (or `"strict": true` in a job) to count a capture with a problem, such as a blank image, as a failure.
 
 ### Real-World Example: Documentation Build
 

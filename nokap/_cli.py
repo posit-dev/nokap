@@ -1,19 +1,22 @@
 from __future__ import annotations
 
 import inspect
+import logging
 import os
 import sys
-from collections.abc import Callable
+import textwrap
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, TypeVar, cast
+from typing import Any, TypeVar, cast, get_args
 
 import click
 from click.core import ParameterSource
 
 import nokap
 from nokap._browser import find_chrome, is_headless_shell
-from nokap._errors import ChromeNotFoundError, NokapError
-from nokap._types import PAPER_SIZES
+from nokap._errors import CaptureProblemError, ChromeNotFoundError, NokapError
+from nokap._types import PAPER_SIZES, WaitUntil
 from nokap._utils import current_platform
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -115,7 +118,39 @@ def _capture_options(selector: str | None) -> Callable[[F], F]:
             "-d",
             default=0.2,
             type=float,
-            help="Seconds to wait after page load.",
+            help="Seconds to wait after the page loads and the waits are done.",
+        ),
+        click.option(
+            "--wait-for",
+            default=None,
+            metavar="SELECTOR",
+            help="Wait until this CSS selector matches a visible element.",
+        ),
+        click.option(
+            "--wait-until",
+            type=click.Choice(get_args(WaitUntil)),
+            default="load",
+            help="Page event to wait for: 'networkidle' also waits for half a "
+            "second without network requests.",
+        ),
+        click.option(
+            "--wait-js",
+            default=None,
+            metavar="EXPR",
+            help="Wait until this JavaScript expression is truthy (a Promise is "
+            "awaited).",
+        ),
+        click.option(
+            "--timeout",
+            default=30.0,
+            type=float,
+            help="Seconds to wait for the page to load and the waits to be done.",
+        ),
+        click.option(
+            "--strict",
+            is_flag=True,
+            help="Fail if the capture has a problem, such as a JavaScript error, "
+            "a missing resource or a blank image.",
         ),
         click.option(
             "--quality",
@@ -152,6 +187,45 @@ def _capture_options(selector: str | None) -> Callable[[F], F]:
         return command
 
     return decorate
+
+
+class _Warnings(logging.Handler):
+    """
+    Hold the `nokap` logger's warnings (the capture's diagnostics) until the
+    line in progress is done, then print them to stderr.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self._pending: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self._pending.append(record)
+
+    def echo(self, indent: str = "", error: BaseException | None = None) -> None:
+        """Print the warnings so far, leaving out the errors `error` lists."""
+        listed = (
+            [d for d in error.diagnostics if d.severity == "error"]
+            if isinstance(error, CaptureProblemError)
+            else []
+        )
+        for record in self._pending:
+            if getattr(record, "diagnostic", None) not in listed:
+                click.echo(f"{indent}Warning: {record.getMessage()}", err=True)
+        self._pending.clear()
+
+
+@contextmanager
+def _warnings() -> Generator[_Warnings]:
+    """Collect the warnings logged while the command runs."""
+    logger = logging.getLogger("nokap")
+    handler = _Warnings()
+    logger.addHandler(handler)
+    try:
+        yield handler
+    finally:
+        logger.removeHandler(handler)
+        handler.echo()
 
 
 def _given(ctx: click.Context, options: dict[str, Any]) -> dict[str, Any]:
@@ -201,16 +275,20 @@ def webshot(ctx: click.Context, url: str, file: str, **options: Any) -> None:
       nokap webshot https://example.com doc.pdf --page-size a4 --margins 1
       nokap webshot report.html report.pdf --landscape --print-background
       nokap webshot https://example.com shot.png -d 2.0
+      nokap webshot dashboard.html chart.png -s "#chart" --wait-for "#chart svg"
+      nokap webshot https://example.com app.png --wait-until networkidle --strict
     """
     options = _without_default_selector(ctx, options)
-    try:
-        result = nokap.webshot(url, file, **options)
-        click.echo(result)
-    except (nokap.NokapError, ValueError) as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
-    finally:
-        nokap.close()
+    with _warnings() as warnings:
+        try:
+            result = nokap.webshot(url, file, **options)
+            click.echo(result)
+        except (nokap.NokapError, ValueError) as e:
+            warnings.echo(error=e)
+            click.echo(f"Error: {e}", err=True)
+            sys.exit(1)
+        finally:
+            nokap.close()
 
 
 @cli.command("from-html")
@@ -238,17 +316,20 @@ def from_html(ctx: click.Context, html_file: str, file: str, **options: Any) -> 
       nokap from-html gt_table.html table.pdf -s "table" -e 5
       nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
       nokap from-html slides.html slides.pdf --landscape --margins 0
+      nokap from-html plot.html plot.png --wait-js "window.plotReady === true"
     """
     options = _without_default_selector(ctx, options)
     html_content = Path(html_file).read_text(encoding="utf-8")
-    try:
-        result = nokap.from_html(html_content, file, **options)
-        click.echo(result)
-    except (nokap.NokapError, ValueError) as e:
-        click.echo(f"Error: {e}", err=True)
-        sys.exit(1)
-    finally:
-        nokap.close()
+    with _warnings() as warnings:
+        try:
+            result = nokap.from_html(html_content, file, **options)
+            click.echo(result)
+        except (nokap.NokapError, ValueError) as e:
+            warnings.echo(error=e)
+            click.echo(f"Error: {e}", err=True)
+            sys.exit(1)
+        finally:
+            nokap.close()
 
 
 @cli.command("install-chrome")
@@ -542,61 +623,68 @@ def batch(ctx: click.Context, manifest: str, output_dir: str, **options: Any) ->
     total = len(jobs)
     failed = 0
 
-    for i, job in enumerate(jobs, 1):
-        # Determine output file
-        file_name = job.get("file")
-        if not file_name or not isinstance(file_name, str):
-            click.echo(f"  [{i}/{total}] Skipping entry without 'file' key", err=True)
-            failed += 1
-            continue
+    with _warnings() as warnings:
+        for i, job in enumerate(jobs, 1):
+            # Determine output file
+            file_name = job.get("file")
+            if not file_name or not isinstance(file_name, str):
+                click.echo(
+                    f"  [{i}/{total}] Skipping entry without 'file' key", err=True
+                )
+                failed += 1
+                continue
 
-        out_file = out_dir / file_name
+            out_file = out_dir / file_name
 
-        # Determine source
-        url = job.get("url")
-        html = job.get("html")
+            # Determine source
+            url = job.get("url")
+            html = job.get("html")
 
-        if not url and not html:
-            click.echo(
-                f"  [{i}/{total}] Skipping entry without 'url' or 'html' key",
-                err=True,
-            )
-            failed += 1
-            continue
+            if not url and not html:
+                click.echo(
+                    f"  [{i}/{total}] Skipping entry without 'url' or 'html' key",
+                    err=True,
+                )
+                failed += 1
+                continue
 
-        job_options = {k: v for k, v in job.items() if k not in ("url", "html", "file")}
-        valid = _HTML_JOB_OPTIONS if html else _JOB_OPTIONS
-        unknown = sorted(set(job_options) - valid)
-        if unknown:
-            click.echo(
-                f"  [{i}/{total}] Skipping entry with unknown keys: "
-                f"{', '.join(unknown)}. Valid keys: url, html, file, "
-                f"{', '.join(sorted(valid))}",
-                err=True,
-            )
-            failed += 1
-            continue
+            job_options = {
+                k: v for k, v in job.items() if k not in ("url", "html", "file")
+            }
+            valid = _HTML_JOB_OPTIONS if html else _JOB_OPTIONS
+            unknown = sorted(set(job_options) - valid)
+            if unknown:
+                click.echo(
+                    f"  [{i}/{total}] Skipping entry with unknown keys: "
+                    f"{', '.join(unknown)}. Valid keys: url, html, file, "
+                    f"{', '.join(sorted(valid))}",
+                    err=True,
+                )
+                failed += 1
+                continue
 
-        # Job keys override the command-line options. JSON has lists, not tuples.
-        kwargs: dict[str, Any] = dict(defaults)
-        for key, value in job_options.items():
-            kwargs[key] = tuple(value) if isinstance(value, list) else value  # type: ignore[arg-type]
-        if "cliprect" in job_options and "selector" not in job_options:
-            kwargs.pop("selector", None)
+            # Job keys override the command-line options. JSON has lists, not tuples.
+            kwargs: dict[str, Any] = dict(defaults)
+            for key, value in job_options.items():
+                kwargs[key] = tuple(value) if isinstance(value, list) else value  # type: ignore[arg-type]
+            if "cliprect" in job_options and "selector" not in job_options:
+                kwargs.pop("selector", None)
 
-        label = url or "(html string)"
-        click.echo(f"  [{i}/{total}] {label} → {out_file} ...", nl=False)
+            label = url or "(html string)"
+            click.echo(f"  [{i}/{total}] {label} → {out_file} ...", nl=False)
 
-        try:
-            if html:
-                nokap.from_html(str(html), str(out_file), **kwargs)
-            else:
-                nokap.webshot(str(url), str(out_file), **kwargs)
-            click.echo(" OK")
-        except Exception as e:
-            click.echo(" FAIL")
-            click.echo(f"       {e}", err=True)
-            failed += 1
+            try:
+                if html:
+                    nokap.from_html(str(html), str(out_file), **kwargs)
+                else:
+                    nokap.webshot(str(url), str(out_file), **kwargs)
+                click.echo(" OK")
+                warnings.echo(indent="       ")
+            except Exception as e:
+                click.echo(" FAIL")
+                click.echo(textwrap.indent(str(e), "       "), err=True)
+                warnings.echo(indent="       ", error=e)
+                failed += 1
 
     nokap.close()
 

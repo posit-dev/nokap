@@ -55,6 +55,14 @@ The default `delay=0.2` adds 200ms per capture. For static HTML content (no anim
 nokap.from_html(html, "out.png", selector="table", delay=0)
 ```
 
+For content that JavaScript draws after the page loads, wait for it with `wait_for=` or `wait_js=` rather than a long `delay`. The capture then happens as soon as the content is there, instead of after the slowest time you've seen:
+
+```{python}
+#| eval: false
+# Instead of delay=3
+nokap.webshot("dashboard.html", "chart.png", selector="#chart", wait_for="#chart svg", delay=0)
+```
+
 ## Viewport Optimization
 
 A smaller viewport means less content to render. If you're capturing a small element with a selector, a narrow viewport is fine:

@@ -66,20 +66,87 @@ The `zoom` parameter applies only to raster image output (PNG, JPEG, WebP). It i
 
 In general, `zoom=2` is a good default for images destined for documentation or presentations, balancing file size with crisp rendering on modern screens.
 
-## Delay
+## Waiting for the Page
 
-The `delay` parameter adds a wait (in seconds) after the page load event fires, before capturing. This is useful for pages with animations or lazy-loaded content:
+By default, nokap captures once the page's load event has fired, its web fonts have loaded and the final frame is drawn, and then waits `delay` seconds more (`0.2` by default). That's right for static pages. Content that JavaScript draws later, such as a chart that fetches its data or a table filled in by a framework, needs a wait that knows what it's waiting for.
+
+### `wait_for`: a selector
+
+`wait_for` waits until a CSS selector matches a visible element (one with a size that isn't hidden):
+
+```{python}
+#| eval: false
+nokap.webshot(
+    "dashboard.html",
+    "chart.png",
+    selector="#chart",
+    wait_for="#chart svg",
+)
+```
+
+It's usually the same as `selector`, or something inside it that appears last.
+
+### `wait_js`: a JavaScript condition
+
+`wait_js` waits until a JavaScript expression is truthy. It's evaluated in the page, so it sees the page's globals, and a Promise is awaited. An expression that throws counts as not yet, and is tried again on the next frame:
+
+```{python}
+#| eval: false
+# A flag the page sets when it's done
+nokap.webshot("report.html", "report.png", wait_js="window.reportReady === true")
+
+# All twelve cards rendered
+nokap.webshot(
+    "gallery.html",
+    "gallery.png",
+    wait_js="document.querySelectorAll('.card').length >= 12",
+)
+```
+
+With both `wait_for` and `wait_js`, nokap waits for both.
+
+### `wait_until`: the load event
+
+`wait_until` says what counts as loaded:
+
+| Value | Waits for |
+|-------|-----------|
+| `"load"` (default) | The load event: the HTML, its scripts, styles and images |
+| `"domcontentloaded"` | The HTML to be parsed, without waiting for images and the like |
+| `"networkidle"` | The load event, then half a second with no network requests |
+
+`"networkidle"` suits pages that fetch their content after loading when there's no selector or flag to wait for. A page that never stops polling the network won't ever be idle, so prefer `wait_for` or `wait_js` when you can.
+
+```{python}
+#| eval: false
+nokap.webshot("https://example.com/app", "app.png", wait_until="networkidle")
+```
+
+### `timeout`
+
+One `timeout` (30 seconds by default) covers loading the page and all the waits together. When it runs out, nokap raises `PageLoadTimeout`, and the message names the condition that didn't hold:
+
+```text
+PageLoadTimeout: Timed out after 10s waiting for wait_for='#chart svg' to match a
+visible element (nothing matches it): 'file:///.../dashboard.html'
+```
+
+### `delay`
+
+`delay` is a fixed wait, in seconds, after everything else and on top of `timeout`. It's useful for animations that run to completion, and setting it to `0` saves time on static pages:
 
 ```{python}
 #| eval: false
 # Wait 1 second for animations to complete
 nokap.webshot("https://example.com", "animated.png", delay=1.0)
 
-# No delay (capture immediately after load)
+# No delay (capture as soon as the page is ready)
 nokap.webshot("https://example.com", "instant.png", delay=0)
 ```
 
-The default delay is `0.2` seconds.
+### Diagnostics
+
+Every capture also notes what went wrong along the way: script errors, failed requests, fonts that didn't load, and an image that's blank (often a sign of waiting too little). See [Diagnostics](21-error-handling.qmd#diagnostics) for how to read them, and `strict=True` to make them fail the capture.
 
 ## Custom User-Agent
 
@@ -119,7 +186,7 @@ nokap.from_html(
 
 ## Next Steps
 
-You now have a solid foundation for capturing raster screenshots with nokap, from choosing formats and viewport sizes to controlling resolution with zoom and timing with delay. These options cover the majority of screenshot workflows, but nokap offers much more.
+You now have a solid foundation for capturing raster screenshots with nokap, from choosing formats and viewport sizes to controlling resolution with zoom and timing with the wait options. These options cover the majority of screenshot workflows, but nokap offers much more.
 
 - [Selectors and Clipping](11-selectors-and-clipping.qmd): Capture specific page elements
 - [PDF Generation](12-pdf-generation.qmd): Generate PDFs with full layout control

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ._diagnostics import Diagnostic
 from ._types import CaptureFormat
 
 _EXTENSIONS: dict[str, CaptureFormat] = {
@@ -44,7 +45,12 @@ class Capture:
         Where the output was written, or None if it was kept in memory only.
     timing
         Seconds spent in each step: `"launch"` (getting a browser and opening a
-        tab), `"navigate"`, `"wait"` (the `delay`) and `"capture"`.
+        tab), `"navigate"` (loading the page, as far as `wait_until`), `"wait"`
+        (`wait_for`, `wait_js`, waiting for fonts and the final frame, then
+        `delay`) and `"capture"`.
+    diagnostics
+        Problems noticed along the way, such as script errors, failed requests
+        or a blank image, in the order they happened. Empty if there were none.
     """
 
     data: bytes = field(repr=False)
@@ -54,6 +60,7 @@ class Capture:
     url: str | None = None
     path: Path | None = None
     timing: dict[str, float] = field(default_factory=dict[str, float])
+    diagnostics: tuple[Diagnostic, ...] = ()
 
     @property
     def mime_type(self) -> str:
@@ -90,6 +97,7 @@ class Capture:
             "url": self.url,
             "path": None if self.path is None else str(self.path),
             "timing": dict(self.timing),
+            "diagnostics": [d.to_dict() for d in self.diagnostics],
         }
         if data:
             result["data"] = self.base64()

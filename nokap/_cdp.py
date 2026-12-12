@@ -225,12 +225,17 @@ class SyncCDP:
         self._started.set()
         self._loop.run_forever()
 
-    def _run_coroutine(self, coro: Any) -> Any:
-        """Submit a coroutine to the background loop and wait for the result."""
+    def _run_coroutine(self, coro: Any, timeout: float | None = None) -> Any:
+        """
+        Submit a coroutine to the background loop and wait for the result.
+
+        `timeout` is the coroutine's own; this waits a little longer, so the
+        coroutine's timeout is the one that fires.
+        """
         if self._loop is None or self._loop.is_closed():
             raise RuntimeError("Background event loop is not running")
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return future.result(timeout=self._timeout + 5)
+        return future.result(timeout=(timeout or self._timeout) + 5)
 
     def connect(self) -> None:
         """Connect to the Chrome DevTools WebSocket."""
@@ -248,7 +253,7 @@ class SyncCDP:
         if self._connection is None:
             raise RuntimeError("Not connected. Call connect() first.")
         return self._run_coroutine(
-            self._connection.send(method, params, session_id, timeout)
+            self._connection.send(method, params, session_id, timeout), timeout
         )
 
     def on(self, event: str, callback: Listener, session_id: str | None = None) -> None:

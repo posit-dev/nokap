@@ -3,7 +3,9 @@ from __future__ import annotations
 from ._api import Renderer, capture, close, from_html, webshot
 from ._browser import Chrome, find_chrome
 from ._capture import Capture
+from ._diagnostics import Diagnostic
 from ._errors import (
+    CaptureProblemError,
     CDPError,
     ChromeNotFoundError,
     ChromeStartError,
@@ -20,6 +22,7 @@ __all__ = [
     "Renderer",
     "capture",
     "Capture",
+    "Diagnostic",
     "webshot",
     "from_html",
     "close",
@@ -28,6 +31,7 @@ __all__ = [
     "Chrome",
     "Session",
     "NokapError",
+    "CaptureProblemError",
     "CDPError",
     "ChromeNotFoundError",
     "ChromeStartError",

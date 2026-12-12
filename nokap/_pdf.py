@@ -4,6 +4,7 @@ import base64
 import json
 from typing import Any
 
+from ._diagnostics import check_element_size
 from ._session import Session
 from ._types import ClipRect, Expand, PaperSize, PDFOptions
 
@@ -153,20 +154,21 @@ def capture_element_pdf(
     # Determine the target clip region
     if selector is not None:
         if isinstance(selector, str):
-            clip = session.get_element_bounds(selector)
+            bounds = session.get_element_bounds(selector)
             selectors = [selector]
         else:
-            clip = session.get_elements_union_bounds(selector)
+            bounds = session.get_elements_union_bounds(selector)
             selectors = selector
     else:
         assert cliprect is not None
-        clip = ClipRect(
+        bounds = ClipRect(
             x=cliprect[0], y=cliprect[1], width=cliprect[2], height=cliprect[3]
         )
         selectors = None
 
-    if expand:
-        clip = _apply_expand(clip, Expand.from_value(expand))
+    clip = _apply_expand(bounds, Expand.from_value(expand)) if expand else bounds
+    if selector is not None:
+        check_element_size(session, selector, bounds, clip)
 
     # Calculate paper dimensions in inches
     paper_width = clip.width / _CSS_PX_PER_INCH

@@ -57,7 +57,12 @@ Key parameters:
 - `cliprect`: Explicit `(x, y, width, height)` clip rectangle
 - `expand`: Padding around selector (int for all sides, or 4-tuple)
 - `zoom`: Scale factor for raster images (>1 = higher resolution)
-- `delay`: Seconds to wait after page load (default: 0.2)
+- `wait_for`: Wait until this CSS selector matches a visible element
+- `wait_until`: `"load"` (default), `"domcontentloaded"` or `"networkidle"` (500 ms without requests)
+- `wait_js`: Wait until this JavaScript expression is truthy (a Promise is awaited)
+- `timeout`: Seconds for loading plus all the waits (default: 30); raises `PageLoadTimeout` naming the condition
+- `delay`: Seconds to wait after the page loads and the waits are done (default: 0.2)
+- `strict`: Raise `CaptureProblemError` (and write nothing) if the capture has a problem of severity `"error"`
 - `vwidth` / `vheight`: Viewport dimensions (default: 992×744)
 - `quality`: JPEG/WebP quality, 0 to 100
 - `useragent`: Custom User-Agent string
@@ -74,7 +79,7 @@ Render an HTML string to image or PDF. Writes HTML to a temp file and calls
 
 Takes the same options as `webshot()`, from a URL or (with `html=`) an HTML string, and returns a `Capture` instead of a path. Writes a file only if `file` is given. `format` defaults to the extension of `file`, else PNG.
 
-A `Capture` has `data` (bytes), `format`, `mime_type`, `width` and `height` (pixels, or points for a PDF), `url` (None for HTML), `path`, and `timing` (seconds for `launch`, `navigate`, `wait`, `capture`). Its methods are `save(file)`, `base64()`, `data_url()` and `to_dict(data=False)`.
+A `Capture` has `data` (bytes), `format`, `mime_type`, `width` and `height` (pixels, or points for a PDF), `url` (None for HTML), `path`, `timing` (seconds for `launch`, `navigate`, `wait`, `capture`), and `diagnostics`. Its methods are `save(file)`, `base64()`, `data_url()` and `to_dict(data=False)`.
 
 ### `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None)`
 
@@ -90,14 +95,19 @@ Close the shared default renderer used by module calls without `renderer=`. Expl
 
 1. The module name is `nokap`, not `no-kap` or `no_kap`.
 2. `selector` and `cliprect` are mutually exclusive: never pass both.
-3. `zoom` only affects raster images (PNG/JPEG/WebP), not PDF output. PDFs are vector and always sharp.
-4. `from_html()` defaults to `selector="html"` (full document), while `webshot()` defaults to `selector=None` (viewport only).
-5. Module calls without `renderer=` create a shared default on first use, and replace it after it is closed or its browser exits. Explicit renderers do not restart their browser.
-6. Local file paths are auto-converted to `file://` URLs: no manual conversion needed.
-7. `expand` uses CSS pixel units and applies padding around the selector bounding box.
-8. For wide elements (tables), nokap auto-detects intrinsic width and widens the viewport to avoid clipping.
-9. Chrome must be installed separately: nokap does not bundle a browser.
-10. Set `CHROME_PATH` environment variable if Chrome is not in a standard location.
+3. For content drawn by JavaScript after `load` (charts, fetched data), use `wait_for=` or `wait_js=` instead of a long `delay`. Raise `timeout` for slow pages, not `delay`.
+4. `zoom` only affects raster images (PNG/JPEG/WebP), not PDF output. PDFs are vector and always sharp.
+5. `from_html()` defaults to `selector="html"` (full document), while `webshot()` defaults to `selector=None` (viewport only).
+6. Module calls without `renderer=` create a shared default on first use, and replace it after it is closed or its browser exits. Explicit renderers do not restart their browser.
+7. Local file paths are auto-converted to `file://` URLs: no manual conversion needed.
+8. `expand` uses CSS pixel units and applies padding around the selector bounding box.
+9. For wide elements (tables), nokap auto-detects intrinsic width and widens the viewport to avoid clipping.
+10. Chrome must be installed separately: nokap does not bundle a browser.
+11. Set `CHROME_PATH` environment variable if Chrome is not in a standard location.
+
+## Diagnostics
+
+Every capture records problems that don't stop it but may spoil it, as `Diagnostic(kind, severity, message, hint, url, line)` in `Capture.diagnostics` (and `to_dict()`). Kinds: `"exception"` (uncaught JS error), `"request"` (failed request or 4xx/5xx), `"blank"` (every pixel is the page background), `"selector"` (zero-size element with `expand`), `"console"` (warn/error/assert), `"font"` (web font didn't load), `"limit"` (more than 50). Exceptions, failed requests for the page or its own resources, blank images and zero-size elements are `"error"`; the rest are `"warning"`. Each is also logged at WARNING on the `nokap` logger, and the CLI prints them as `Warning:` lines on stderr.
 
 ## Error Handling
 
@@ -110,8 +120,10 @@ try:
     nokap.webshot("https://example.com", "out.png", selector="#missing")
 except nokap.SelectorError:
     print("Element not found")
-except nokap.PageLoadTimeout:
-    print("Page took too long")
+except nokap.PageLoadTimeout as e:
+    print(f"Timed out waiting for {e.condition}")
+except nokap.CaptureProblemError as e:  # Only with strict=True
+    print(e.diagnostics)
 except nokap.ChromeNotFoundError:
     print("Install Chrome first")
 except nokap.NokapError as e:
