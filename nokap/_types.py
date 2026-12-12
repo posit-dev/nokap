@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 ImageFormat = Literal["png", "jpeg", "webp"]
+CaptureFormat = Literal["png", "jpeg", "webp", "pdf"]
 PaperSize = Literal[
     "letter", "legal", "tabloid", "ledger", "a0", "a1", "a2", "a3", "a4", "a5", "a6"
 ]
@@ -91,9 +92,9 @@ class PDFOptions:
         print_background: bool = False,
     ) -> PDFOptions:
         """Create PDFOptions from a named page size."""
+        # Chrome turns the paper itself when `landscape` is set, so the
+        # dimensions stay portrait (swapping them too gave a portrait page).
         w, h = PAPER_SIZES[page_size]
-        if landscape:
-            w, h = h, w
 
         if isinstance(margins, float | int):
             mt = mr = mb = ml = float(margins)
