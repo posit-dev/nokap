@@ -78,7 +78,11 @@ screenshot_url(
   vheight: int,          # Viewport height (default: 744)
   zoom: float,           # Scale factor for HiDPI (default: 1)
   expand: int,           # Padding around selector in pixels (default: 0)
-  delay: float,          # Seconds to wait after load (default: 0.2)
+  delay: float,          # Seconds to wait after the waits (default: 0.2)
+  wait_for: str,         # Wait until this selector matches a visible element
+  wait_until: str,       # "load" (default), "domcontentloaded" or "networkidle"
+  wait_js: str,          # Wait until this JavaScript expression is truthy
+  timeout: float,        # Seconds for loading plus the waits (default: 30)
 )
 ```
 
@@ -95,7 +99,11 @@ screenshot_html(
   vheight: int,          # Viewport height (default: 744)
   zoom: float,           # Scale factor (default: 1)
   expand: int,           # Padding in pixels (default: 0)
-  delay: float,          # Wait after load (default: 0.2)
+  delay: float,          # Wait after the waits (default: 0.2)
+  wait_for: str,         # Wait until this selector matches a visible element
+  wait_until: str,       # "load" (default), "domcontentloaded" or "networkidle"
+  wait_js: str,          # Wait until this JavaScript expression is truthy
+  timeout: float,        # Seconds for loading plus the waits (default: 30)
 )
 ```
 
@@ -114,9 +122,17 @@ generate_pdf(
   print_background: bool,# Print CSS backgrounds (default: false)
   expand: int,           # Padding for element-bounded PDF (default: 0)
   vwidth: int,           # Viewport width (default: 992)
-  delay: float,          # Wait after load (default: 0.2)
+  delay: float,          # Wait after the waits (default: 0.2)
+  wait_for: str,         # Wait until this selector matches a visible element
+  wait_until: str,       # "load" (default), "domcontentloaded" or "networkidle"
+  wait_js: str,          # Wait until this JavaScript expression is truthy
+  timeout: float,        # Seconds for loading plus the waits (default: 30)
 )
 ```
+
+Each capture tool returns JSON with `"status": "success"`, the absolute `"file"` path and a `"diagnostics"` list: the problems nokap noticed while capturing, such as JavaScript errors, failed requests or a blank image (see [Diagnostics](21-error-handling.qmd#diagnostics)). Each one has `kind`, `severity`, `message`, `hint`, `url` and `line`. An empty list means nothing looked wrong. When a capture fails, the result is `"status": "error"` with the message in `"error"`.
+
+For a page that draws its content after it loads, an agent should pass `wait_for` (or `wait_js`) rather than a longer `delay`: the capture happens as soon as the content is there, and a timeout says what never appeared.
 
 #### `doctor`
 
@@ -201,10 +217,10 @@ import nokap
 shot = nokap.capture("https://example.com", selector="main", format="webp", quality=80)
 
 image_url = shot.data_url()  # "data:image/webp;base64,..."
-summary = shot.to_dict()     # format, mime_type, width, height, bytes, url, path, timing
+summary = shot.to_dict()     # format, mime_type, width, height, bytes, url, path, timing, diagnostics
 ```
 
-Most LLM APIs accept the `data:` URL (or `shot.base64()` with `shot.mime_type`) as an image input. `to_dict()` is JSON-ready, so it can go straight back to the model as a tool result; pass `data=True` to include the base64 data as well.
+Most LLM APIs accept the `data:` URL (or `shot.base64()` with `shot.mime_type`) as an image input. `to_dict()` is JSON-ready, so it can go straight back to the model as a tool result; pass `data=True` to include the base64 data as well. Its `diagnostics` tell the model about problems it can't see in the image, such as a script that threw before drawing a chart. Pass `strict=True` to get a `CaptureProblemError` instead of an image that's probably wrong.
 
 ## Agent Skills
 
