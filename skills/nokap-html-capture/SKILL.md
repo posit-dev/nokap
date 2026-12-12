@@ -53,7 +53,7 @@ import nokap
 
 fig = px.scatter(df, x="x", y="y", title="My Chart")
 html = fig.to_html(include_plotlyjs="cdn")
-nokap.from_html(html, "chart.png", selector=".plotly-graph-div", delay=1.0)
+nokap.from_html(html, "chart.png", selector=".plotly-graph-div", wait_for=".plotly-graph-div .main-svg")
 ```
 
 ### Custom HTML
@@ -204,7 +204,7 @@ nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
 
 1. `from_html()` defaults to `selector="html"`; it captures the full document, not just the viewport. This differs from `webshot()` which defaults to `selector=None` (viewport-only).
 2. The HTML is written to a temp file and loaded via `file://`. External resources using relative paths won't resolve unless you use absolute URLs or inline styles.
-3. For HTML with external CSS/JS (CDN links), add `delay=1.0` or more to allow resources to load.
+3. External CSS and scripts (CDN links) load before the capture. For content those scripts draw afterward, add `wait_for=` (a selector inside the drawn content) or `wait_js=`. A script error or a resource that failed to load shows up in `capture().diagnostics`, with line numbers counted in your HTML string.
 4. nokap auto-detects wide elements (tables wider than viewport) and expands the viewport. You generally don't need to set `vwidth` manually for tables.
 5. `zoom` does not affect PDF output. PDFs are vector format and always render at full resolution.
 6. If your HTML references local images with relative paths, use `webshot()` with the HTML file path instead of `from_html()` with the string, so relative paths resolve correctly.

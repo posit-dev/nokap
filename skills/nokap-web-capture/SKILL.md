@@ -88,21 +88,27 @@ nokap.webshot(
 
 ## Page Load Timing
 
-Control when the capture happens relative to page load:
+Control when the capture happens. nokap waits for the page to load, then for `wait_for` and `wait_js`, then for fonts and two animation frames, then `delay` seconds. `timeout` (default 30) covers loading and the waits:
 
 ```python
-# Default: 0.2s delay after load event
+# Default: the load event, then 0.2s
 nokap.webshot("https://example.com", "page.png")
 
-# Longer delay for heavy JavaScript (SPAs, charts, animations)
-nokap.webshot("https://example.com", "dashboard.png", delay=3.0)
+# Wait for content that JavaScript adds (SPAs, charts)
+nokap.webshot("https://example.com", "dashboard.png", wait_for="#chart svg")
 
-# Minimal delay for static pages
+# Wait for a flag the page sets, or a Promise to resolve
+nokap.webshot("https://example.com", "report.png", wait_js="window.reportReady === true")
+
+# Wait until there are no requests for 500 ms (fetched data, lazy loading)
+nokap.webshot("https://example.com", "lazy.png", wait_until="networkidle", timeout=60)
+
+# A fixed pause for animations; zero for static pages
+nokap.webshot("https://example.com", "animated.png", delay=2.0)
 nokap.webshot("https://example.com", "static.png", delay=0)
-
-# Very long delay for pages with lazy-loaded content
-nokap.webshot("https://example.com", "lazy.png", delay=5.0)
 ```
+
+If a wait doesn't hold within `timeout`, `PageLoadTimeout` is raised and its message (and `.condition`) says which one. Problems that don't stop the capture, like JavaScript errors, failed requests or a blank image, are in `capture().diagnostics` and logged on the `nokap` logger; `strict=True` raises `CaptureProblemError` for the serious ones.
 
 ## Custom User-Agent
 
@@ -176,8 +182,8 @@ nokap webshot https://example.com hero.png -s "h1" -z 2 -e 10
 # Mobile viewport
 nokap webshot https://example.com mobile.png --vwidth 375 --vheight 812
 
-# Longer delay for SPAs
-nokap webshot https://example.com app.png -d 3.0
+# Wait for an SPA to render, and fail on JS errors or a blank image
+nokap webshot https://example.com app.png --wait-for "#app main" --strict
 
 # A fixed region, as a smaller JPEG
 nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
@@ -185,8 +191,8 @@ nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
 
 ## Gotchas
 
-1. The `delay` parameter counts from the page load event, not from navigation start. JavaScript that runs after `load` may need a longer delay.
-2. Selectors must match exactly one element. If the selector matches nothing, `SelectorError` is raised.
+1. The `delay` parameter counts from the end of the waits, not from navigation start. For JavaScript that runs after `load`, prefer `wait_for` or `wait_js` to a longer delay.
+2. Selectors must match exactly one element. If the selector matches nothing, or an element with no size, `SelectorError` is raised. If the element appears later, add `wait_for=` with the same selector.
 3. `zoom` multiplies the pixel dimensions so a 992×744 viewport at zoom=2 produces a 1984×1488 image file.
 4. Wide elements (e.g., tables) are auto-detected. nokap temporarily widens the viewport to capture the full natural width without horizontal clipping.
 5. For pages behind authentication, nokap cannot handle login flows. Pre-authenticate or use a session cookie via a custom user-agent workaround.
