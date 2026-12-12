@@ -67,6 +67,10 @@ nokap.from_html("<h1>Hello, world!</h1>", "hello.png")
 with nokap.Renderer() as renderer:
     for page in ["q1.html", "q2.html", "q3.html"]:
         renderer.webshot(page, page.replace(".html", ".png"), selector="table")
+
+# The bytes, without writing a file
+shot = nokap.capture("https://example.com", selector="h1", format="webp")
+print(shot.width, shot.height, shot.mime_type)
 ```
 
 The same captures work from the shell, with no Python to write:
@@ -74,6 +78,7 @@ The same captures work from the shell, with no Python to write:
 ```bash
 nokap webshot https://example.com hero.png -s "h1" -z 2
 nokap webshot report.html report.pdf --landscape --print-background
+nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
 nokap batch manifest.json -o shots/
 nokap doctor
 ```
@@ -98,6 +103,7 @@ nokap.webshot(
     expand=0,           # Padding around selector (px)
     delay=0.2,          # Wait after page load (seconds)
     zoom=1,             # Scale factor (2 = retina)
+    quality=None,       # JPEG/WebP only: quality (0-100)
     useragent=None,     # Custom User-Agent string
     renderer=None,      # Use an existing Renderer
     page_size="letter", # PDF only: paper size
@@ -122,6 +128,32 @@ nokap.from_html(
 )
 ```
 
+### `nokap.capture()`
+
+Take the same screenshot or PDF and get it back as a `Capture`, without having to write a file. It takes a `url` or `html=`, and all the `webshot()` options.
+
+```python
+shot = nokap.capture(
+    url=None,           # URL or local file path...
+    *,
+    html=None,          # ...or an HTML string (give exactly one)
+    file=None,          # Also write the output here (optional)
+    format=None,        # "png", "jpeg", "webp" or "pdf" (default: from file, else PNG)
+    **options,          # All webshot() options
+)
+
+shot.data               # The encoded bytes
+shot.format, shot.mime_type
+shot.width, shot.height # Pixels, or points for a PDF
+shot.url, shot.path     # What was loaded (None for HTML) and where it was written
+shot.timing             # Seconds for launch, navigate, wait and capture
+shot.save("out.png")    # Write it later
+shot.data_url()         # "data:image/png;base64,...", for an LLM message
+shot.to_dict()          # JSON-ready metadata (data=True adds the base64)
+```
+
+`webshot()` and `from_html()` are built on it and still return the path they wrote.
+
 ### `nokap.Renderer()`
 
 Own a browser and its CDP connection explicitly. Construction starts Chrome and connects immediately:
@@ -133,7 +165,7 @@ with nokap.Renderer(extra_args=["--lang=de"]) as renderer:
     print(renderer.browser.transport)
 ```
 
-The constructor is `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None)`. Its `webshot()` and `from_html()` methods accept the same capture options as the module functions. `renderer.browser` exposes the underlying `Chrome`, including its `pid` and `transport`.
+The constructor is `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None)`. Its `webshot()`, `from_html()` and `capture()` methods accept the same capture options as the module functions. `renderer.browser` exposes the underlying `Chrome`, including its `pid` and `transport`.
 
 <p align="center">
   <picture>
@@ -188,7 +220,8 @@ The architecture:
 
 | Feature | Details |
 |---------|---------|
-| **Image formats** | PNG, JPEG, WebP |
+| **Image formats** | PNG, JPEG, WebP (with a quality setting for JPEG and WebP) |
+| **In-memory output** | `capture()` returns the bytes, size and timing, with or without a file |
 | **PDF generation** | Configurable page size, margins, orientation |
 | **CSS selectors** | Capture specific elements (or union of multiple) |
 | **Zoom/scale** | Produce retina-quality (2×, 3×) images |

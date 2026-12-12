@@ -95,6 +95,19 @@ Use `zoom` for higher resolution output:
 nokap.webshot("https://example.com", "retina.png", zoom=2)
 ```
 
+## Keep the Bytes
+
+`capture()` takes the same options but returns a `Capture` instead of writing a file. Give it a URL, or HTML with `html=`:
+
+```{python}
+#| eval: false
+shot = nokap.capture(html="<h1>Hello, nokap!</h1>", selector="h1", format="webp")
+print(shot.width, shot.height, shot.mime_type, len(shot.data))
+shot.save("hello.webp")
+```
+
+A `Capture` also has the time each step took (`shot.timing`) and the output as a `data:` URL (`shot.data_url()`), which most LLM message formats accept.
+
 ## Using the CLI
 
 nokap also provides a command-line interface:
@@ -108,7 +121,12 @@ nokap webshot https://example.com header.png -s "h1" -z 2
 
 # Render an HTML file
 nokap from-html report.html report.png --selector "table" --expand 10
+
+# A region of the page as a JPEG
+nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
 ```
+
+Every capture option has a flag; see [The CLI](13-cli.qmd).
 
 ## Cleanup
 

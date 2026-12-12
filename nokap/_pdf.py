@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import base64
 import json
-from pathlib import Path
 from typing import Any
 
 from ._session import Session
@@ -25,7 +24,6 @@ def _apply_expand(clip: ClipRect, expand: Expand) -> ClipRect:
 
 def capture_pdf(
     session: Session,
-    file: Path,
     page_size: PaperSize = "letter",
     margins: float | tuple[float, float, float, float] = 0.5,
     landscape: bool = False,
@@ -34,7 +32,7 @@ def capture_pdf(
     display_header_footer: bool = False,
     header_template: str = "",
     footer_template: str = "",
-) -> Path:
+) -> bytes:
     """
     Generate a PDF from the current page.
 
@@ -42,8 +40,6 @@ def capture_pdf(
     ----------
     session
         The active CDP session to print from.
-    file
-        Output PDF file path.
     page_size
         Named paper size (e.g., "letter", "a4").
     margins
@@ -64,8 +60,8 @@ def capture_pdf(
 
     Returns
     -------
-    Path
-        The output file path.
+    bytes
+        The PDF.
     """
     opts = PDFOptions.from_page_size(
         page_size=page_size,
@@ -81,23 +77,16 @@ def capture_pdf(
     params: dict[str, Any] = opts.to_cdp()
 
     result = session._send("Page.printToPDF", params)
-    data = base64.b64decode(result["data"])
-
-    # Write to file
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_bytes(data)
-
-    return file
+    return base64.b64decode(result["data"])
 
 
 def capture_element_pdf(
     session: Session,
-    file: Path,
     selector: str | list[str] | None = None,
     cliprect: tuple[float, float, float, float] | None = None,
     expand: int | tuple[int, int, int, int] = 0,
     print_background: bool = True,
-) -> Path:
+) -> bytes:
     """
     Generate a tightly-bounded PDF of a specific element.
 
@@ -116,8 +105,6 @@ def capture_element_pdf(
     ----------
     session
         The active CDP session to print from.
-    file
-        Output PDF file path.
     selector
         CSS selector(s) to capture. The PDF is sized to fit the element's
         bounding box. Mutually exclusive with `cliprect`.
@@ -133,8 +120,8 @@ def capture_element_pdf(
 
     Returns
     -------
-    Path
-        The output file path.
+    bytes
+        The PDF.
     """
     if selector is not None and cliprect is not None:
         raise ValueError("Cannot specify both 'selector' and 'cliprect'.")
@@ -305,13 +292,7 @@ def capture_element_pdf(
         }
 
         result = session._send("Page.printToPDF", params)
-        data = base64.b64decode(result["data"])
-
-        # Write to file
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_bytes(data)
-
-        return file
+        return base64.b64decode(result["data"])
 
     finally:
         # Remove the injected style

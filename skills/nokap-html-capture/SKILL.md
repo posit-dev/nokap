@@ -193,7 +193,12 @@ nokap from-html gt_table.html table.png -s "table" -e 10
 
 # To PDF
 nokap from-html invoice.html invoice.pdf -s "table"
+
+# Full-document PDF on A4 paper
+nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
 ```
+
+`from-html` takes every `webshot` option, including `--cliprect`, `--quality` and `--margins`.
 
 ## Gotchas
 

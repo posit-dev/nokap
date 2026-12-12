@@ -37,9 +37,10 @@ def test_pdf_options_from_page_size_letter():
 
 
 def test_pdf_options_from_page_size_a4_landscape():
+    # Chrome turns the page for `landscape`, so the paper stays portrait here
     opts = PDFOptions.from_page_size("a4", landscape=True)
-    assert opts.paper_width == 11.7
-    assert opts.paper_height == 8.27
+    assert opts.paper_width == 8.27
+    assert opts.paper_height == 11.7
     assert opts.landscape is True
 
 

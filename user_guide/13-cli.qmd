@@ -50,16 +50,21 @@ The format is determined by the file extension: `.png`, `.jpg`, or `.webp` for r
 
 | Option | Short | Description | Default |
 |--------|-------|-------------|---------|
+| `--selector` | `-s` | CSS selector to capture | *(full page)* |
+| `--cliprect` | | Region to capture as `X,Y,W,H` in CSS pixels (instead of a selector) | *(none)* |
+| `--expand` | `-e` | Pixels to add around the selector: one number, or `TOP,RIGHT,BOTTOM,LEFT` | `0` |
 | `--vwidth` | | Viewport width in pixels | `992` |
 | `--vheight` | | Viewport height in pixels | `744` |
-| `--selector` | `-s` | CSS selector to capture | *(full page)* |
-| `--expand` | `-e` | Pixels to expand around selector | `0` |
-| `--delay` | `-d` | Seconds to wait after page load | `0.2` |
 | `--zoom` | `-z` | Zoom/scale factor | `1.0` |
+| `--delay` | `-d` | Seconds to wait after page load | `0.2` |
+| `--quality` | | JPEG or WebP quality, `0` to `100` | *(Chrome default)* |
 | `--useragent` | | Custom User-Agent string | *(Chrome default)* |
 | `--page-size` | | Paper size for PDF output | `letter` |
+| `--margins` | | PDF margins in inches: one number, or `TOP,RIGHT,BOTTOM,LEFT` | `0.5` |
 | `--landscape` | | Use landscape orientation (PDF) | *(flag)* |
 | `--print-background` | | Print CSS backgrounds (PDF) | *(flag)* |
+
+Each option matches the `webshot()` argument of the same name (with `-` for `_`), so anything you can do from Python you can do here.
 
 ### Examples
 
@@ -81,6 +86,18 @@ Combine a selector with zoom and expand for a presentation-ready capture with pa
 nokap webshot page.html table.png -s "table" -z 2 -e 10
 ```
 
+Give `--expand` four numbers to pad each side differently (top, right, bottom, left):
+
+```bash
+nokap webshot page.html table.png -s "table" -e 0,20,0,20
+```
+
+Capture a fixed region of the page instead of an element, as a smaller JPEG:
+
+```bash
+nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
+```
+
 Simulate a mobile viewport by setting custom dimensions:
 
 ```bash
@@ -90,7 +107,7 @@ nokap webshot https://example.com mobile.png --vwidth 375 --vheight 812
 Generate a PDF. The output format is determined entirely by the file extension:
 
 ```bash
-nokap webshot https://example.com doc.pdf --page-size a4
+nokap webshot https://example.com doc.pdf --page-size a4 --margins 1
 ```
 
 Landscape orientation with CSS backgrounds printed (useful for styled dashboards or reports):
@@ -128,14 +145,7 @@ nokap from-html [OPTIONS] HTML_FILE [FILE]
 
 ### Options
 
-| Option | Short | Description | Default |
-|--------|-------|-------------|---------|
-| `--selector` | `-s` | CSS selector to capture | `html` |
-| `--vwidth` | | Viewport width in pixels | `992` |
-| `--vheight` | | Viewport height in pixels | `744` |
-| `--expand` | `-e` | Pixels to expand around selector | `0` |
-| `--delay` | `-d` | Seconds to wait after page load | `0.2` |
-| `--zoom` | `-z` | Zoom/scale factor | `1.0` |
+`from-html` takes [the same options as `webshot`](#options). The one difference is that `--selector` defaults to `html`. Passing `--cliprect` drops that default and captures the region instead; giving both `--selector` and `--cliprect` is an error.
 
 ### Examples
 
@@ -162,6 +172,13 @@ Generate a PDF from an HTML file. When combined with a selector, nokap produces 
 ```bash
 nokap from-html invoice.html invoice.pdf
 nokap from-html gt_table.html table.pdf -s "table" -e 5
+```
+
+With the default selector, a PDF is a paged document, and the page options apply to it:
+
+```bash
+nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
+nokap from-html slides.html slides.pdf --landscape --margins 0
 ```
 
 ### Typical Workflow: Great Tables → PDF
@@ -310,12 +327,8 @@ nokap batch [OPTIONS] MANIFEST
 | Option | Short | Description | Default |
 |--------|-------|-------------|---------|
 | `--output-dir` | `-o` | Directory to write output files | `.` |
-| `--delay` | `-d` | Default delay for all jobs (seconds) | `0.2` |
-| `--zoom` | `-z` | Default zoom factor for all jobs | `1.0` |
-| `--selector` | `-s` | Default CSS selector for all jobs | *(none)* |
-| `--expand` | `-e` | Default expand for all jobs (pixels) | `0` |
 
-Command-line options set *defaults* for all jobs. Individual jobs in the manifest can override any default by specifying the same key. This lets you set baseline settings once and override per-job where needed.
+`batch` also takes every [`webshot` option](#options) (`--selector`, `--cliprect`, `--quality`, `--margins` and the rest). On the command line they set *defaults* for all jobs. Individual jobs in the manifest can override any default by specifying the same key. This lets you set baseline settings once and override per-job where needed. A job with its own `cliprect` doesn't pick up a default `--selector`.
 
 ### Manifest Format
 
@@ -332,11 +345,14 @@ All other keys are optional and map directly to `webshot()` / `from_html()` para
   {"url": "https://example.com/pricing", "file": "pricing.png", "selector": "#plans"},
   {"url": "report.html", "file": "report.pdf", "selector": "table", "expand": 10},
   {"html": "<h1>Generated Title</h1>", "file": "title.png", "zoom": 2},
-  {"url": "dashboard.html", "file": "dash.pdf", "landscape": true, "print_background": true}
+  {"url": "dashboard.html", "file": "dash.pdf", "landscape": true, "print_background": true},
+  {"url": "https://example.com", "file": "top.jpg", "cliprect": [0, 0, 800, 400], "quality": 80}
 ]
 ```
 
-Available job keys: `url`, `html`, `file`, `selector`, `expand`, `zoom`, `delay`, `vwidth`, `vheight`, `page_size`, `landscape`, `print_background`.
+Available job keys: `url`, `html`, `file`, and every `webshot()` keyword: `selector`, `cliprect`, `expand`, `vwidth`, `vheight`, `zoom`, `delay`, `quality`, `useragent`, `page_size`, `margins`, `landscape`, `print_background`. HTML jobs can also set `encoding`. Give `cliprect` as a list of four numbers, and `margins` or `expand` as one number or a list of four, as in Python.
+
+A job with a key that isn't on this list (a typo such as `"zoon"`, say) is skipped and counted as failed, and the message lists the valid keys.
 
 ### Examples
 
@@ -356,6 +372,12 @@ Zero delay for static HTML files where no lazy-loading or animations occur (spee
 
 ```bash
 nokap batch pages.json -o out/ -d 0
+```
+
+Give every PDF job the same paper:
+
+```bash
+nokap batch docs.json -o pdfs/ --page-size a4 --margins 0.75
 ```
 
 ### Error Handling

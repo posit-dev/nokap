@@ -34,10 +34,12 @@ browser binary, or you can set `CHROME_PATH`.
 | Full-page PDF | `nokap.webshot(url, "out.pdf")` |
 | Element-bounded PDF | `nokap.webshot(url, "out.pdf", selector="table")` |
 | Capture from HTML to PDF | `nokap.from_html(html_str, "out.pdf", selector="table")` |
+| Bytes without writing a file | `nokap.capture(url, format="png")` or `nokap.capture(html=html_str)` |
 | Own a browser for a task | `with nokap.Renderer() as renderer:` |
 | Clean up shared default renderer | `nokap.close()` |
 | CLI screenshot | `nokap webshot URL file.png` |
 | CLI from HTML file | `nokap from-html file.html out.png` |
+| CLI region as JPEG | `nokap webshot URL out.jpg --cliprect 0,0,800,400 --quality 80` |
 | Check Chrome availability | `nokap doctor` or `nokap info` |
 
 ## Core API
@@ -57,17 +59,26 @@ Key parameters:
 - `zoom`: Scale factor for raster images (>1 = higher resolution)
 - `delay`: Seconds to wait after page load (default: 0.2)
 - `vwidth` / `vheight`: Viewport dimensions (default: 992×744)
+- `quality`: JPEG/WebP quality, 0 to 100
 - `useragent`: Custom User-Agent string
 - `renderer`: Borrow an existing `Renderer` without closing it
+
+Returns the absolute path of the file it wrote.
 
 ### `from_html(html, file, *, selector="html", encoding="utf-8", **kwargs)`
 
 Render an HTML string to image or PDF. Writes HTML to a temp file and calls
 `webshot()`. Accepts all `webshot()` keyword arguments.
 
+### `capture(url=None, *, html=None, file=None, format=None, ...)`
+
+Takes the same options as `webshot()`, from a URL or (with `html=`) an HTML string, and returns a `Capture` instead of a path. Writes a file only if `file` is given. `format` defaults to the extension of `file`, else PNG.
+
+A `Capture` has `data` (bytes), `format`, `mime_type`, `width` and `height` (pixels, or points for a PDF), `url` (None for HTML), `path`, and `timing` (seconds for `launch`, `navigate`, `wait`, `capture`). Its methods are `save(file)`, `base64()`, `data_url()` and `to_dict(data=False)`.
+
 ### `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None)`
 
-Starts Chrome and connects immediately. Reuse its `webshot()` and `from_html()` methods, or pass it as `renderer=` to module functions. `renderer.browser` exposes the underlying `Chrome`. Browser environment settings are read at construction; use separate instances for independent tasks or settings.
+Starts Chrome and connects immediately. Reuse its `webshot()`, `from_html()` and `capture()` methods, or pass it as `renderer=` to module functions. `renderer.browser` exposes the underlying `Chrome`. Browser environment settings are read at construction; use separate instances for independent tasks or settings.
 
 Use a context manager or call `renderer.close()` to close its browser and connection. Closing is repeat-safe and final. A closed renderer or one whose browser has exited raises on capture; construct a new renderer to continue.
 
