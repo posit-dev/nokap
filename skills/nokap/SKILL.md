@@ -57,6 +57,7 @@ Key parameters:
 - `cliprect`: Explicit `(x, y, width, height)` clip rectangle
 - `expand`: Padding around selector (int for all sides, or 4-tuple)
 - `zoom`: Scale factor for raster images (>1 = higher resolution)
+- `max_size` / `max_pixels`: Largest edge / area of the image in pixels; Chrome draws a bigger one smaller, keeping text sharp (about 1568 suits a vision model)
 - `wait_for`: Wait until this CSS selector matches a visible element
 - `wait_until`: `"load"` (default), `"domcontentloaded"` or `"networkidle"` (500 ms without requests)
 - `wait_js`: Wait until this JavaScript expression is truthy (a Promise is awaited)
