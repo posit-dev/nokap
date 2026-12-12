@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from ._capture import Capture
+    from ._diagnostics import Diagnostic
 
 
 class NokapError(Exception):
@@ -50,20 +54,50 @@ class NavigationError(NokapError):
 
 
 class PageLoadTimeout(NokapError):
-    """Raised when a page does not finish loading within the timeout."""
+    """
+    Raised when a page doesn't load, or a wait condition doesn't hold, in time.
 
-    def __init__(self, url: str, timeout: float) -> None:
-        super().__init__(f"Page load timed out after {timeout}s: {url!r}")
+    `condition` says what was being waited for, such as "the page to load" or
+    "wait_for='#chart' to match a visible element". `url` is None for HTML.
+    """
+
+    def __init__(
+        self, url: str | None, timeout: float, condition: str = "the page to load"
+    ) -> None:
+        message = f"Timed out after {timeout:g}s waiting for {condition}"
+        if url is not None:
+            message += f": {url!r}"
+        super().__init__(message)
         self.url = url
         self.timeout = timeout
+        self.condition = condition
 
 
 class SelectorError(NokapError):
-    """Raised when a CSS selector matches no elements."""
+    """
+    Raised when a CSS selector matches no elements, or only one with no size.
+    """
 
-    def __init__(self, selector: str) -> None:
-        super().__init__(f"No element matches selector: {selector!r}")
+    def __init__(self, selector: str, message: str | None = None) -> None:
+        super().__init__(message or f"No element matches selector: {selector!r}")
         self.selector = selector
+
+
+class CaptureProblemError(NokapError):
+    """
+    Raised with `strict=True` when a capture has a problem of severity "error".
+
+    `diagnostics` has every problem found, warnings included, and `capture` is
+    the result, so the image is still there to look at. No file is written.
+    """
+
+    def __init__(self, diagnostics: tuple[Diagnostic, ...], capture: Capture) -> None:
+        errors = [d for d in diagnostics if d.severity == "error"]
+        count = "1 problem" if len(errors) == 1 else f"{len(errors)} problems"
+        lines = "".join(f"\n  - {d}" for d in errors)
+        super().__init__(f"The capture has {count}:{lines}")
+        self.diagnostics = diagnostics
+        self.capture = capture
 
 
 class CDPError(NokapError):
