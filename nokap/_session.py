@@ -84,7 +84,8 @@ class Session:
         def on_load(params: dict[str, Any]) -> None:
             load_fired["done"] = True
 
-        self._cdp.on("Page.loadEventFired", on_load)
+        # Only this page's load counts; others may share the connection
+        self._cdp.on("Page.loadEventFired", on_load, session_id=self._session_id)
 
         try:
             result = self._send("Page.navigate", {"url": url})
@@ -99,7 +100,7 @@ class Session:
             if not load_fired["done"]:
                 raise PageLoadTimeout(url, timeout)
         finally:
-            self._cdp.off("Page.loadEventFired", on_load)
+            self._cdp.off("Page.loadEventFired", on_load, session_id=self._session_id)
 
     def set_viewport(
         self,
