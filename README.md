@@ -60,6 +60,9 @@ nokap.webshot("https://example.com", "example.pdf")
 # Just one element, at twice the pixels, with a little room around it
 nokap.webshot("report.html", "chart.png", selector="#chart", zoom=2, expand=8)
 
+# Wait for content that JavaScript draws after the page loads
+nokap.webshot("dashboard.html", "chart.png", selector="#chart", wait_for="#chart svg")
+
 # From an HTML string (great for table libraries)
 nokap.from_html("<h1>Hello, world!</h1>", "hello.png")
 
@@ -79,6 +82,7 @@ The same captures work from the shell, with no Python to write:
 nokap webshot https://example.com hero.png -s "h1" -z 2
 nokap webshot report.html report.pdf --landscape --print-background
 nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
+nokap webshot https://example.com app.png --wait-until networkidle --strict
 nokap batch manifest.json -o shots/
 nokap doctor
 ```
@@ -101,11 +105,16 @@ nokap.webshot(
     selector=None,      # CSS selector (or a list of them) to capture
     cliprect=None,      # Clip rectangle (x, y, width, height)
     expand=0,           # Padding around selector (px)
-    delay=0.2,          # Wait after page load (seconds)
+    wait_for=None,      # Wait until this selector matches a visible element
+    wait_until="load",  # "load", "domcontentloaded" or "networkidle"
+    wait_js=None,       # Wait until this JavaScript expression is truthy
+    timeout=30,         # Seconds for loading and all the waits together
+    delay=0.2,          # Then wait this much longer (seconds)
     zoom=1,             # Scale factor (2 = retina)
     quality=None,       # JPEG/WebP only: quality (0-100)
     useragent=None,     # Custom User-Agent string
     renderer=None,      # Use an existing Renderer
+    strict=False,       # Raise CaptureProblemError if the capture looks wrong
     page_size="letter", # PDF only: paper size
     margins=0.5,        # PDF only: margins (inches)
     landscape=False,    # PDF only: orientation
@@ -147,12 +156,28 @@ shot.format, shot.mime_type
 shot.width, shot.height # Pixels, or points for a PDF
 shot.url, shot.path     # What was loaded (None for HTML) and where it was written
 shot.timing             # Seconds for launch, navigate, wait and capture
+shot.diagnostics        # Problems noticed, such as script errors (see below)
 shot.save("out.png")    # Write it later
 shot.data_url()         # "data:image/png;base64,...", for an LLM message
 shot.to_dict()          # JSON-ready metadata (data=True adds the base64)
 ```
 
 `webshot()` and `from_html()` are built on it and still return the path they wrote.
+
+### Waiting and diagnostics
+
+By default nokap captures once the page's load event has fired, its web fonts are in and the final frame is drawn, plus `delay`. For content that appears later, say what to wait for rather than guessing at a delay: `wait_for="#chart svg"` waits for a selector to match a visible element, `wait_js="window.chartReady"` for an expression to be truthy (a Promise is awaited), and `wait_until="networkidle"` for half a second without network requests. One `timeout` covers loading and all the waits, and if it runs out, `PageLoadTimeout` names the condition that didn't hold.
+
+While it captures, nokap watches for problems: uncaught JavaScript errors, console warnings and errors, requests that failed, web fonts that didn't load, an element with no size, and an image that's blank. Each is a `Diagnostic` in `Capture.diagnostics` (with a `kind`, a `severity`, a `message` and often a `hint`), and is logged as a warning on the `nokap` logger, so `webshot()` callers hear about them too. With `strict=True` (`--strict` in the CLI), a problem of severity `"error"` raises `CaptureProblemError` and no file is written:
+
+```python
+try:
+    nokap.webshot("report.html", "report.png", wait_for="table", strict=True)
+except nokap.CaptureProblemError as e:
+    print(e)              # The capture has 1 problem: - Uncaught TypeError: ...
+    e.diagnostics         # Every problem, warnings included
+    e.capture.data        # The image, to look at
+```
 
 ### `nokap.Renderer()`
 
@@ -213,7 +238,7 @@ The architecture:
 
 1. **Launch**: Finds and starts headless Chrome with pipes or a debugging port
 2. **Connect**: Opens the connection to Chrome's CDP endpoint
-3. **Capture**: Creates a tab, navigates, waits, then calls `Page.captureScreenshot` or `Page.printToPDF`
+3. **Capture**: Creates a tab, navigates, waits for the page (and any `wait_for` or `wait_js`), then calls `Page.captureScreenshot` or `Page.printToPDF`, noting any problems along the way
 4. **Cleanup**: Closes the tab; Chrome stays running for reuse until its renderer is closed or the process exits
 
 ## Features
@@ -224,6 +249,8 @@ The architecture:
 | **In-memory output** | `capture()` returns the bytes, size and timing, with or without a file |
 | **PDF generation** | Configurable page size, margins, orientation |
 | **CSS selectors** | Capture specific elements (or union of multiple) |
+| **Wait conditions** | Wait for a selector, a JavaScript expression or an idle network |
+| **Diagnostics** | Script errors, failed requests, missing fonts and blank images, with `strict=True` to fail on them |
 | **Zoom/scale** | Produce retina-quality (2×, 3×) images |
 | **Expand/padding** | Add whitespace around captured elements |
 | **Local HTML** | Render HTML strings or local `.html` files |
