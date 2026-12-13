@@ -247,6 +247,11 @@ class TestCaptureOptions:
                 "print",
                 "--background",
                 "#123456",
+                "--block-network",
+                "--allow-url",
+                "example.com",
+                "--allow-url",
+                "https://cdn.example.org/*",
             ],
         )
         assert result.exit_code == 0, result.output
@@ -279,6 +284,8 @@ class TestCaptureOptions:
                 "reduced_motion": True,
                 "media": "print",
                 "background": "#123456",
+                "block_network": True,
+                "allow_urls": ["example.com", "https://cdn.example.org/*"],
             }
         ]
 
@@ -504,6 +511,22 @@ class TestJSON:
             "diagnostics": [],
         }
         assert result.stderr == ""
+
+    def test_blocked(self, runner, monkeypatch):
+        def fail(**kwargs):
+            raise nokap.BlockedError("https://x.org/", "the network is blocked")
+
+        monkeypatch.setattr(nokap, "capture", fail)
+        result = runner.invoke(
+            cli, ["--json", "webshot", "https://x.org/", "--block-network"]
+        )
+        assert result.exit_code == 1
+        error = json.loads(result.stdout)["error"]
+        assert error["type"] == "BlockedError"
+        assert error["message"] == (
+            "Can't load 'https://x.org/': the network is blocked."
+        )
+        assert "--allow-url" in error["hint"]
 
     def test_strict_failure_has_the_diagnostics(self, runner, monkeypatch):
         def fail(**kwargs):
@@ -800,6 +823,8 @@ class TestBatchOptions:
             "vwidth": 400,
             "color_scheme": "dark",
             "background": "transparent",
+            "block_network": True,
+            "allow_urls": ["*.example.com"],
         }
         result = self.run(runner, tmp_path, [job])
         assert result.exit_code == 0, result.output
@@ -814,6 +839,8 @@ class TestBatchOptions:
             "vwidth": 400,
             "color_scheme": "dark",
             "background": "transparent",
+            "block_network": True,
+            "allow_urls": ("*.example.com",),
         }
 
     def test_command_line_options_are_defaults(self, runner, tmp_path, calls):
