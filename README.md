@@ -118,7 +118,7 @@ nokap.webshot(
     zoom=1,             # Scale factor (2 = retina)
     quality=None,       # JPEG/WebP only: quality (0-100)
     useragent=None,     # Custom User-Agent string
-    color_scheme=None,  # "light" or "dark", for prefers-color-scheme
+    color_scheme="light",  # Or "dark", for prefers-color-scheme
     reduced_motion=False,  # Match prefers-reduced-motion: reduce
     media=None,         # "screen" or "print" (a PDF uses print by default)
     background=None,    # Default background color, or "transparent"
