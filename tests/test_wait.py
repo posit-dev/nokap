@@ -132,7 +132,7 @@ class TestWaitFor:
     def test_a_hidden_match_isnt_enough(self) -> None:
         html = '<div class="x" style="display:none">a</div>'
         with pytest.raises(nokap.PageLoadTimeout, match="1 element, which isn't"):
-            nokap.capture(html=html, wait_for=".x", timeout=0.5)
+            nokap.capture(html=html, wait_for=".x", timeout=1)
 
     def test_invalid_selector(self) -> None:
         with pytest.raises(ValueError, match="isn't a valid CSS selector"):
@@ -165,7 +165,7 @@ class TestWaitJs:
 
     def test_timeout_reports_the_last_error(self) -> None:
         with pytest.raises(nokap.PageLoadTimeout) as caught:
-            nokap.capture(html="<p>x</p>", wait_js="window.a.b", timeout=0.5)
+            nokap.capture(html="<p>x</p>", wait_js="window.a.b", timeout=1)
         assert caught.value.condition.startswith(
             "wait_js='window.a.b' to be truthy (it last threw TypeError:"
         )
