@@ -103,6 +103,8 @@ class PageMonitor:
         self._frame_id = target_id
         self._changed = threading.Condition()
         self._lifecycle: set[tuple[str, str]] = set()  # (loaderId, event name)
+        # The load of the main frame's document, once it has one
+        self._loader: str | None = None
         self._open: dict[str, str] = {}  # in-flight requestId -> URL
         self._frames: dict[str, str] = {}  # in-flight requestId -> frameId
         self._requests: dict[str, tuple[str, str]] = {}  # requestId -> (URL, type)
@@ -120,6 +122,7 @@ class PageMonitor:
         self.html_hint: str | None = None
         listeners = {
             "Page.lifecycleEvent": self._on_lifecycle,
+            "Page.frameNavigated": self._on_frame_navigated,
             "Page.frameDetached": self._on_frame_detached,
             "Network.requestWillBeSent": self._on_request,
             "Network.responseReceived": self._on_response,
@@ -145,13 +148,22 @@ class PageMonitor:
         """Note the document about to be loaded into the main frame."""
         with self._changed:
             self.document_url = url
+            self._loader = None
 
     def wait_lifecycle(self, loader_id: str, name: str, deadline: float) -> bool:
-        """Wait for a lifecycle event (`"load"`, `"DOMContentLoaded"`) of a load."""
+        """
+        Wait for a lifecycle event (`"load"`, `"DOMContentLoaded"`) of a load,
+        or of the one that replaced it: a page that goes to another before
+        it has loaded never fires its own.
+        """
+
+        def happened() -> bool:
+            loaders = {loader_id, self._loader or loader_id}
+            return any((loader, name) in self._lifecycle for loader in loaders)
+
         with self._changed:
             return self._changed.wait_for(
-                lambda: (loader_id, name) in self._lifecycle,
-                timeout=max(0, deadline - time.monotonic()),
+                happened, timeout=max(0, deadline - time.monotonic())
             )
 
     def wait_network_idle(self, deadline: float) -> bool:
@@ -248,6 +260,13 @@ class PageMonitor:
             self._frames[request_id] = params.get("frameId", "")
             self._last_request = time.monotonic()
             self._changed.notify_all()
+
+    def _on_frame_navigated(self, params: dict[str, Any]) -> None:
+        frame = params.get("frame", {})
+        if frame.get("id") == self._frame_id and frame.get("loaderId"):
+            with self._changed:
+                self._loader = frame["loaderId"]
+                self._changed.notify_all()
 
     def _on_frame_detached(self, params: dict[str, Any]) -> None:
         # A frame that moves to a process of its own (a frame from another
