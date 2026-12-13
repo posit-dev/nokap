@@ -53,6 +53,21 @@ class NavigationError(NokapError):
         self.reason = reason
 
 
+class BlockedError(NokapError):
+    """
+    Raised when a safety setting stops a capture: `block_network` or
+    `allow_urls` in nokap, or the limits of the MCP server.
+
+    `target` is the URL (or the file to write) that isn't allowed, and
+    `reason` says why, such as "the network is blocked".
+    """
+
+    def __init__(self, target: str, reason: str, action: str = "load") -> None:
+        super().__init__(f"Can't {action} {target!r}: {reason}.")
+        self.target = target
+        self.reason = reason
+
+
 class PageLoadTimeout(NokapError):
     """
     Raised when a page doesn't load, or a wait condition doesn't hold, in time.
