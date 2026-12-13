@@ -14,8 +14,9 @@ from urllib.parse import urlsplit
 
 from ._cdp import SyncCDP
 from ._diagnostics import Diagnostic, PageMonitor
-from ._errors import NavigationError, PageLoadTimeout, SelectorError
+from ._errors import BlockedError, NavigationError, PageLoadTimeout, SelectorError
 from ._pipe import SyncPipeCDP
+from ._policy import Policy
 from ._types import ClipRect, WaitUntil
 
 # What a CDP command can raise when the reply doesn't come in time
@@ -59,7 +60,11 @@ class Session:
         self._device_scale_factor = 1.0
         self._closed = False
         self._monitor: PageMonitor | None = None
-        self._fetch_listener: Callable[[dict[str, Any]], None] | None = None
+        # The listeners to remove on closing: (event, listener, session ID)
+        self._listeners: list[tuple[str, Callable[[dict[str, Any]], None], str]] = []
+        self._served: _Served | None = None
+        self._policy: Policy | None = None
+        self._document: str | None = None
         self._media_features: list[dict[str, str]] = []
 
         try:
@@ -158,6 +163,12 @@ class Session:
         except COMMAND_TIMEOUTS:
             raise PageLoadTimeout(display_url, timeout) from None
         if "errorText" in result:
+            blocked = self.monitor.block_reason(url)
+            if blocked is not None and "BLOCKED_BY_CLIENT" in result["errorText"]:
+                target, reason = blocked
+                if target != url:
+                    reason = f"it led to {target}, and {reason}"
+                raise BlockedError(display_url, reason)
             raise NavigationError(display_url, result["errorText"])
         loader_id = result.get("loaderId", "")
 
@@ -192,43 +203,126 @@ class Session:
         to 2 MB, and the page has a real origin, so storage and cookies work.
         Call it before navigating to `url`.
         """
-        if whole_origin:
-            parts = urlsplit(url)
-            pattern = f"{parts.scheme}://{parts.netloc}/*"
-        else:
-            # Only `url` itself: the pattern's wildcards are `*` and `?`
-            pattern = re.sub(r"([\\*?])", r"\\\1", url)
         # Python's name for it, as a label browsers know (euc_jp is euc-jp)
         charset = codecs.lookup(encoding).name.replace("_", "-")
         body = base64.b64encode(html.encode(encoding)).decode("ascii")
+        self._served = _Served(url, body, charset, whole_origin)
+        self._intercept()
 
-        def reply(params: dict[str, Any]) -> None:
-            found = params["request"]["url"] == url
-            try:
-                self._send(
-                    "Fetch.fulfillRequest",
-                    {
-                        "requestId": params["requestId"],
-                        "responseCode": 200 if found else 404,
-                        "responseHeaders": [
-                            {
-                                "name": "Content-Type",
-                                "value": f"text/html; charset={charset}",
-                            }
-                        ],
-                        "body": body if found else "",
-                    },
-                )
-            except Exception:
-                pass  # The tab has closed
+    def restrict(self, policy: Policy, document: str | None = None) -> None:
+        """
+        Fail the requests that `policy` doesn't allow, from this tab and from
+        its frames and workers, and note each in `diagnostics`. `document` is
+        the page asked for, if it's loaded rather than served. Call it before
+        navigating.
 
+        With nothing but the page allowed, the tab is also taken offline when
+        the page doesn't come from the network, which stops the WebSocket
+        connections that requests can't be checked for.
+        """
+        self._policy = policy
+        self._document = document
+        # Frames from other sites, and workers, have targets of their own,
+        # which wait for their requests to be checked before they start
+        self._listen("Target.attachedToTarget", self._on_attached, self._session())
+        self._send("Target.setAutoAttach", _AUTO_ATTACH)
+        page = document or ""
+        if policy.offline and not page.startswith(("http:", "https:")):
+            self._send("Network.emulateNetworkConditions", _OFFLINE)
+        self._intercept()
+
+    def _session(self) -> str:
+        assert self._session_id is not None
+        return self._session_id
+
+    def _listen(
+        self, event: str, listener: Callable[[dict[str, Any]], None], session_id: str
+    ) -> None:
+        if self._closed:
+            return
+        self._listeners.append((event, listener, session_id))
+        self._cdp.on(event, listener, session_id=session_id)
+
+    def _intercept(self, session_id: str | None = None) -> None:
+        """Pause the requests to serve or check, in this tab or a target of it."""
+        session_id = session_id or self._session()
+        if not any(
+            event == "Fetch.requestPaused" and listening == session_id
+            for event, _, listening in self._listeners
+        ):
+            self._listen("Fetch.requestPaused", self._on_paused(session_id), session_id)
+        if self._policy is not None:
+            pattern = "*"
+        else:
+            assert self._served is not None
+            pattern = self._served.pattern
+        self._cdp.send(
+            "Fetch.enable",
+            {"patterns": [{"urlPattern": pattern}]},
+            session_id=session_id,
+        )
+
+    def _on_paused(self, session_id: str) -> Callable[[dict[str, Any]], None]:
         def on_paused(params: dict[str, Any]) -> None:
             # Listeners can't wait for a reply, so answer from another thread
-            threading.Thread(target=reply, args=(params,), daemon=True).start()
+            threading.Thread(
+                target=self._answer, args=(session_id, params), daemon=True
+            ).start()
 
-        self._fetch_listener = on_paused
-        self._cdp.on("Fetch.requestPaused", on_paused, session_id=self._session_id)
-        self._send("Fetch.enable", {"patterns": [{"urlPattern": pattern}]})
+        return on_paused
+
+    def _answer(self, session_id: str, params: dict[str, Any]) -> None:
+        """Serve, block or continue a paused request."""
+        request_id = params["requestId"]
+        url = params["request"]["url"]
+        method, reply = "Fetch.continueRequest", {"requestId": request_id}
+        served = self._served
+        if served is not None and served.covers(url):
+            method, reply = "Fetch.fulfillRequest", served.reply(request_id, url)
+        elif self._policy is not None:
+            try:
+                reason = self._policy.check(url, self._document)
+            except Exception:
+                reason = "it couldn't be checked"
+            if reason is not None:
+                self.monitor.blocked(url, reason)
+                method = "Fetch.failRequest"
+                reply = {"requestId": request_id, "errorReason": "BlockedByClient"}
+        try:
+            self._cdp.send(method, reply, session_id=session_id)
+        except Exception:
+            pass  # The tab has closed
+
+    def _on_attached(self, params: dict[str, Any]) -> None:
+        session_id = params.get("sessionId")
+        if not session_id:
+            return
+        kind = params.get("targetInfo", {}).get("type", "")
+        threading.Thread(
+            target=self._adopt, args=(session_id, kind), daemon=True
+        ).start()
+
+    def _adopt(self, session_id: str, kind: str) -> None:
+        """
+        Check the requests of a frame or service worker in another process,
+        then let it start. A dedicated worker's go through its page.
+        """
+        try:
+            if kind == "iframe":
+                # Its own frames from other sites are its targets
+                self._listen("Target.attachedToTarget", self._on_attached, session_id)
+                self._cdp.send(
+                    "Target.setAutoAttach", _AUTO_ATTACH, session_id=session_id
+                )
+            if kind in ("iframe", "service_worker"):
+                self._intercept(session_id)
+        except Exception:
+            pass  # It has gone, or the tab has
+        finally:
+            try:
+                self._cdp.send("Runtime.runIfWaitingForDebugger", session_id=session_id)
+            except Exception:
+                pass
 
     def emulate_media(
         self, media: str = "", features: dict[str, str] | None = None
@@ -466,10 +560,8 @@ class Session:
         self._closed = True
         if self._monitor is not None:
             self._monitor.close()
-        if self._fetch_listener is not None:
-            self._cdp.off(
-                "Fetch.requestPaused", self._fetch_listener, session_id=self._session_id
-            )
+        for event, listener, session_id in list(self._listeners):
+            self._cdp.off(event, listener, session_id=session_id)
         try:
             # Disposing a context closes its tabs too
             if self._context_id is not None:
@@ -487,6 +579,55 @@ class Session:
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+
+# Attach to a tab's frames from other sites, and its workers, as they start,
+# and hold them until they're let go
+_AUTO_ATTACH = {"autoAttach": True, "waitForDebuggerOnStart": True, "flatten": True}
+
+_OFFLINE = {
+    "offline": True,
+    "latency": 0,
+    "downloadThroughput": -1,
+    "uploadThroughput": -1,
+}
+
+
+class _Served:
+    """HTML that a tab gets from `url`, rather than fetching it."""
+
+    def __init__(self, url: str, body: str, charset: str, whole_origin: bool) -> None:
+        self.url = url
+        self.body = body
+        self.charset = charset
+        parts = urlsplit(url)
+        # With `whole_origin`, the rest of the origin gets a 404
+        self.origin = f"{parts.scheme}://{parts.netloc}/" if whole_origin else None
+
+    @property
+    def pattern(self) -> str:
+        """The `Fetch.enable` pattern for the requests this answers."""
+        if self.origin is not None:
+            return self.origin + "*"
+        # Only `url` itself: the pattern's wildcards are `*` and `?`
+        return re.sub(r"([\\*?])", r"\\\1", self.url)
+
+    def covers(self, url: str) -> bool:
+        return url == self.url or (
+            self.origin is not None and url.startswith(self.origin)
+        )
+
+    def reply(self, request_id: str, url: str) -> dict[str, Any]:
+        """The `Fetch.fulfillRequest` parameters for a request for `url`."""
+        found = url == self.url
+        return {
+            "requestId": request_id,
+            "responseCode": 200 if found else 404,
+            "responseHeaders": [
+                {"name": "Content-Type", "value": f"text/html; charset={self.charset}"}
+            ],
+            "body": self.body if found else "",
+        }
 
 
 def _js_string(s: str) -> str:
