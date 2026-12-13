@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import codecs
 import json
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -58,6 +60,7 @@ class Session:
         self._closed = False
         self._monitor: PageMonitor | None = None
         self._fetch_listener: Callable[[dict[str, Any]], None] | None = None
+        self._media_features: list[dict[str, str]] = []
 
         try:
             if isolated:
@@ -171,18 +174,33 @@ class Session:
                 display_url, timeout, _idle_condition(self.monitor.open_requests())
             )
 
-    def serve_html(self, url: str, html: str) -> None:
+    def serve_html(
+        self,
+        url: str,
+        html: str,
+        *,
+        encoding: str = "utf-8",
+        whole_origin: bool = False,
+    ) -> None:
         """
-        Answer this tab's requests for `url` with `html`, and any others on its
-        origin with a 404.
+        Answer this tab's requests for `url` with `html`, and with
+        `whole_origin`, any others on its origin with a 404.
 
-        This is how a browser elsewhere loads HTML it has no file for. Unlike a
-        `data:` URL, it isn't limited to 2 MB, and the page has a real origin, so
-        storage and cookies work. Call it before navigating to `url`.
+        This is how the tab loads HTML that has no file, at any URL, including
+        a `file:` one. Relative paths in it resolve against `url`, and the rest
+        of its requests go out as usual. Unlike a `data:` URL, it isn't limited
+        to 2 MB, and the page has a real origin, so storage and cookies work.
+        Call it before navigating to `url`.
         """
-        parts = urlsplit(url)
-        origin = f"{parts.scheme}://{parts.netloc}"
-        body = base64.b64encode(html.encode("utf-8")).decode("ascii")
+        if whole_origin:
+            parts = urlsplit(url)
+            pattern = f"{parts.scheme}://{parts.netloc}/*"
+        else:
+            # Only `url` itself: the pattern's wildcards are `*` and `?`
+            pattern = re.sub(r"([\\*?])", r"\\\1", url)
+        # Python's name for it, as a label browsers know (euc_jp is euc-jp)
+        charset = codecs.lookup(encoding).name.replace("_", "-")
+        body = base64.b64encode(html.encode(encoding)).decode("ascii")
 
         def reply(params: dict[str, Any]) -> None:
             found = params["request"]["url"] == url
@@ -195,7 +213,7 @@ class Session:
                         "responseHeaders": [
                             {
                                 "name": "Content-Type",
-                                "value": "text/html; charset=utf-8",
+                                "value": f"text/html; charset={charset}",
                             }
                         ],
                         "body": body if found else "",
@@ -210,7 +228,54 @@ class Session:
 
         self._fetch_listener = on_paused
         self._cdp.on("Fetch.requestPaused", on_paused, session_id=self._session_id)
-        self._send("Fetch.enable", {"patterns": [{"urlPattern": f"{origin}/*"}]})
+        self._send("Fetch.enable", {"patterns": [{"urlPattern": pattern}]})
+
+    def emulate_media(
+        self, media: str = "", features: dict[str, str] | None = None
+    ) -> None:
+        """
+        Emulate a CSS media type (`""` for the usual one) and media features,
+        such as `{"prefers-color-scheme": "dark"}`.
+
+        Without `features`, those of the last call are kept, as Chrome would
+        otherwise drop them.
+        """
+        if features is not None:
+            self._media_features = [
+                {"name": name, "value": value} for name, value in features.items()
+            ]
+        self._send(
+            "Emulation.setEmulatedMedia",
+            {"media": media, "features": self._media_features},
+        )
+
+    def parse_color(self, color: str) -> tuple[int, int, int, int] | None:
+        """
+        A CSS color as red, green, blue and alpha, from 0 to 255, as Chrome
+        reads it, or None if it isn't one. Call it before navigating.
+        """
+        return self.evaluate(
+            f"""
+            ((color) => {{
+                if (!CSS.supports('color', color)) return null;
+                const context = document.createElement('canvas').getContext('2d');
+                context.fillStyle = color;
+                context.fillRect(0, 0, 1, 1);
+                return Array.from(context.getImageData(0, 0, 1, 1).data);
+            }})({_js_string(color)})
+            """
+        )
+
+    def set_background(self, rgba: tuple[int, int, int, int]) -> None:
+        """
+        Draw this color where the page has no background of its own, instead
+        of white. An alpha of 0 leaves the image transparent there.
+        """
+        r, g, b, a = rgba
+        self._send(
+            "Emulation.setDefaultBackgroundColorOverride",
+            {"color": {"r": r, "g": g, "b": b, "a": a / 255}},
+        )
 
     def set_viewport(
         self,
