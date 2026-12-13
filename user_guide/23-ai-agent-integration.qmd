@@ -90,7 +90,7 @@ screenshot_url(
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
   max_size: int,         # Longest edge of the returned image (default: 1568; 0 for no limit)
-  color_scheme: str,     # "light" or "dark" (default: the browser's own)
+  color_scheme: str,     # "light" or "dark" (default: light)
   reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
   media: str,            # "screen" or "print" (default: screen)
   background: str,       # CSS color where the page has none, or "transparent"
@@ -116,7 +116,7 @@ screenshot_html(
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
   max_size: int,         # Longest edge of the returned image (default: 1568; 0 for no limit)
-  color_scheme: str,     # "light" or "dark" (default: the browser's own)
+  color_scheme: str,     # "light" or "dark" (default: light)
   reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
   media: str,            # "screen" or "print" (default: screen)
   background: str,       # CSS color where the page has none, or "transparent"
@@ -145,7 +145,7 @@ generate_pdf(
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
   max_size: int,         # Longest edge of the preview image (default: 1568; 0 for no limit)
-  color_scheme: str,     # "light" or "dark" (default: the browser's own)
+  color_scheme: str,     # "light" or "dark" (default: light)
   reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
   media: str,            # "screen" or "print" (default: print)
   background: str,       # CSS color where the page has none, or "transparent"
