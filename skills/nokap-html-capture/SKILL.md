@@ -27,7 +27,8 @@ Key differences from `webshot()`:
 
 - Accepts an HTML string directly (no need to write a file manually)
 - Defaults to `selector="html"` (captures the full document, not just viewport)
-- Manages temp file creation and cleanup internally
+- Sends the HTML straight to the browser, with no temp file, so any size works
+- Resolves relative paths against `base_url` (default: the current directory)
 
 ## Capturing Generated HTML
 
@@ -137,7 +138,47 @@ nokap.from_html(html, "out.png")
 nokap.from_html(html, "out.png", encoding="latin-1")
 ```
 
-nokap auto-injects a `<meta charset>` tag if one is not present in the HTML.
+The browser reads the HTML with this encoding, whatever its `<meta charset>` says.
+
+## Relative Paths
+
+Relative paths in the HTML (stylesheets, images, scripts) resolve against
+`base_url`, which defaults to the current directory:
+
+```python
+# Files next to a template
+nokap.from_html(html, "report.png", base_url="templates/")
+
+# Paths relative to a site
+nokap.from_html(html, "page.png", base_url="https://example.com/docs/")
+
+# Resolve nothing
+nokap.from_html(html, "page.png", base_url=None)
+```
+
+A directory, a file (its directory is used), a `file://` URL, or an http or
+https URL all work. Scripts see the page at that address in `location.href`.
+A path that doesn't load shows up in `Capture.diagnostics`, with a hint naming
+where it looked.
+
+## Dark Mode, Print Styles and Backgrounds
+
+```python
+# Match prefers-color-scheme: dark
+nokap.from_html(html, "dark.png", color_scheme="dark")
+
+# Screenshot with @media print styles
+nokap.from_html(html, "print.png", media="print")
+
+# Turn off animations written for prefers-reduced-motion
+nokap.from_html(html, "still.png", reduced_motion=True)
+
+# A transparent background around the content (PNG or WebP, not JPEG)
+nokap.from_html(html, "logo.png", selector=".logo", background="transparent")
+```
+
+`background` only fills where the page has no background of its own. A PDF
+uses print styles unless `media="screen"`.
 
 ## Batch HTML Capture
 
@@ -194,20 +235,26 @@ nokap from-html gt_table.html table.png -s "table" -e 10
 # To PDF
 nokap from-html invoice.html invoice.pdf -s "table"
 
+# HTML from stdin, image to stdout
+generate_report | nokap from-html - - > report.png
+
+# Dark mode, transparent background, result as JSON
+nokap --json from-html card.html card.png --dark --background transparent
+
 # Full-document PDF on A4 paper
 nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
 ```
 
-`from-html` takes every `webshot` option, including `--cliprect`, `--quality` and `--margins`.
+`from-html` takes every `webshot` option, including `--cliprect`, `--quality` and `--margins`. Relative paths resolve against the HTML file's directory (the current directory for stdin); `--base-url` sets another directory or site.
 
 ## Gotchas
 
 1. `from_html()` defaults to `selector="html"`; it captures the full document, not just the viewport. This differs from `webshot()` which defaults to `selector=None` (viewport-only).
-2. The HTML is written to a temp file and loaded via `file://`. External resources using relative paths won't resolve unless you use absolute URLs or inline styles.
+2. Relative paths resolve against `base_url`, the current directory by default, not the directory of the script that made the HTML. Set `base_url=` to where the files are.
 3. External CSS and scripts (CDN links) load before the capture. For content those scripts draw afterward, add `wait_for=` (a selector inside the drawn content) or `wait_js=`. A script error or a resource that failed to load shows up in `capture().diagnostics`, with line numbers counted in your HTML string.
 4. nokap auto-detects wide elements (tables wider than viewport) and expands the viewport. You generally don't need to set `vwidth` manually for tables.
 5. `zoom` does not affect PDF output. PDFs are vector format and always render at full resolution.
-6. If your HTML references local images with relative paths, use `webshot()` with the HTML file path instead of `from_html()` with the string, so relative paths resolve correctly.
+6. For HTML already in a file, `webshot()` with the file path resolves its relative paths against the file's directory, as `from_html(html, base_url=that_file)` does.
 
 ## Resources
 

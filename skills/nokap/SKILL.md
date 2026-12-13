@@ -35,11 +35,16 @@ browser binary, or you can set `CHROME_PATH`.
 | Element-bounded PDF | `nokap.webshot(url, "out.pdf", selector="table")` |
 | Capture from HTML to PDF | `nokap.from_html(html_str, "out.pdf", selector="table")` |
 | Bytes without writing a file | `nokap.capture(url, format="png")` or `nokap.capture(html=html_str)` |
+| Dark mode or print styles | `nokap.webshot(url, "out.png", color_scheme="dark")` or `media="print"` |
+| Transparent background | `nokap.from_html(html_str, "out.png", background="transparent")` |
+| HTML with relative paths | `nokap.from_html(html_str, "out.png", base_url="site/")` |
 | Own a browser for a task | `with nokap.Renderer() as renderer:` |
 | Clean up shared default renderer | `nokap.close()` |
 | CLI screenshot | `nokap webshot URL file.png` |
 | CLI from HTML file | `nokap from-html file.html out.png` |
 | CLI region as JPEG | `nokap webshot URL out.jpg --cliprect 0,0,800,400 --quality 80` |
+| CLI with pipes | `cat page.html \| nokap from-html - - > out.png` |
+| CLI result as JSON | `nokap --json webshot URL out.png` |
 | Check Chrome availability | `nokap doctor` or `nokap info` |
 
 ## Core API
@@ -67,14 +72,20 @@ Key parameters:
 - `vwidth` / `vheight`: Viewport dimensions (default: 992×744)
 - `quality`: JPEG/WebP quality, 0 to 100
 - `useragent`: Custom User-Agent string
+- `color_scheme`: `"light"` or `"dark"`, for `prefers-color-scheme` (default: the browser's own, which full Chrome takes from the system)
+- `reduced_motion`: Match `prefers-reduced-motion: reduce`
+- `media`: `"screen"` or `"print"`, the CSS media type (a PDF uses print styles unless this is `"screen"`)
+- `background`: A CSS color for the page's default background, or `"transparent"` (PNG, WebP); the page's own background still wins
 - `renderer`: Borrow an existing `Renderer` without closing it
 
 Returns the absolute path of the file it wrote.
 
-### `from_html(html, file, *, selector="html", encoding="utf-8", **kwargs)`
+### `from_html(html, file, *, selector="html", encoding="utf-8", base_url=".", **kwargs)`
 
-Render an HTML string to image or PDF. Writes HTML to a temp file and calls
-`webshot()`. Accepts all `webshot()` keyword arguments.
+Render an HTML string to image or PDF, without writing it to a file. Accepts
+all `webshot()` keyword arguments. Relative paths in the HTML resolve against
+`base_url`: a directory (default: the current one), or an http or https URL.
+`None` resolves nothing.
 
 ### `capture(url=None, *, html=None, file=None, format=None, ...)`
 
@@ -86,7 +97,7 @@ A `Capture` has `data` (bytes), `format`, `mime_type`, `width` and `height` (pix
 
 Starts Chrome and connects immediately. Reuse its `webshot()`, `from_html()` and `capture()` methods, or pass it as `renderer=` to module functions. `renderer.browser` exposes the underlying `Chrome`. Browser environment settings are read at construction; use separate instances for independent tasks or settings.
 
-With `cdp_url` (a browser-level `ws://` or `wss://` address, the `webSocketDebuggerUrl` from `/json/version`), it borrows a running browser instead: no launch options, no `renderer.browser`, and closing only disconnects. Each capture gets a fresh browser context. The remote browser can't see local files, so `webshot()` needs an HTTP, HTTPS or data URL, and relative paths in `from_html()` HTML don't load (they show up in `diagnostics`).
+With `cdp_url` (a browser-level `ws://` or `wss://` address, the `webSocketDebuggerUrl` from `/json/version`), it borrows a running browser instead: no launch options, no `renderer.browser`, and closing only disconnects. Each capture gets a fresh browser context. The remote browser can't see local files, so `webshot()` needs an HTTP, HTTPS or data URL, and relative paths in `from_html()` HTML load only with an http or https `base_url` (otherwise they show up in `diagnostics`).
 
 Use a context manager or call `renderer.close()` to close its browser and connection. Closing is repeat-safe and final. A closed renderer or one whose browser has exited raises on capture; construct a new renderer to continue.
 
@@ -107,6 +118,8 @@ Close the shared default renderer used by module calls without `renderer=`. Expl
 9. For wide elements (tables), nokap auto-detects intrinsic width and widens the viewport to avoid clipping.
 10. Chrome must be installed separately: nokap does not bundle a browser.
 11. Set `CHROME_PATH` environment variable if Chrome is not in a standard location.
+12. For CLI output a program can read, pass `--json` (before or after the command). Each command prints one JSON object with `"schema": 1` and a `"status"`; an error is `{"status": "error", "error": {"type", "message", "hint"}}` with a non-zero exit. `batch --json` prints one line per job, then a summary line.
+13. In the CLI, an output of `-` writes the image to stdout (`--format` picks the type, default PNG), and `from-html -` reads HTML from stdin. Relative paths resolve against the HTML file's directory, or the current directory for stdin; `--base-url` overrides either.
 
 ## Diagnostics
 
