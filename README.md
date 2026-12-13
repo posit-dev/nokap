@@ -83,9 +83,14 @@ nokap webshot https://example.com hero.png -s "h1" -z 2
 nokap webshot report.html report.pdf --landscape --print-background
 nokap webshot https://example.com top.jpg --cliprect 0,0,800,400 --quality 80
 nokap webshot https://example.com app.png --wait-until networkidle --strict
+nokap webshot https://example.com dark.png --dark --background transparent
+cat report.html | nokap from-html - - > report.png
+nokap --json webshot https://example.com hero.png
 nokap batch manifest.json -o shots/
 nokap doctor
 ```
+
+With `--json`, each command prints a JSON object (or JSON Lines for `batch`) for a program or an agent to read.
 
 And an AI agent can take them itself: `pip install nokap[mcp]` adds an [MCP server](https://posit-dev.github.io/nokap/user-guide/ai-agent-integration.html) with `screenshot_url`, `screenshot_html`, `generate_pdf` and `doctor` tools. The capture tools return the image itself, sized for a vision model, and keep one browser running between captures.
 
@@ -113,6 +118,10 @@ nokap.webshot(
     zoom=1,             # Scale factor (2 = retina)
     quality=None,       # JPEG/WebP only: quality (0-100)
     useragent=None,     # Custom User-Agent string
+    color_scheme="light",  # Or "dark", for prefers-color-scheme
+    reduced_motion=False,  # Match prefers-reduced-motion: reduce
+    media=None,         # "screen" or "print" (a PDF uses print by default)
+    background=None,    # Default background color, or "transparent"
     renderer=None,      # Use an existing Renderer
     strict=False,       # Raise CaptureProblemError if the capture looks wrong
     page_size="letter", # PDF only: paper size
@@ -132,10 +141,14 @@ nokap.from_html(
     file="webshot.png", # Output path
     *,
     selector="html",    # CSS selector to capture
+    encoding="utf-8",   # How to encode the HTML for the browser
+    base_url=".",       # Where relative paths resolve (None for nowhere)
     renderer=None,      # Use an existing Renderer
     **kwargs,           # All webshot() options
 )
 ```
+
+The HTML goes straight to the browser, with no temporary file, and its relative paths resolve against `base_url`: a directory (the current one by default), or an http or https URL for a site's paths.
 
 ### `nokap.capture()`
 
@@ -192,7 +205,7 @@ with nokap.Renderer(extra_args=["--lang=de"]) as renderer:
 
 The constructor is `Renderer(path=None, *, headless=True, extra_args=None, timeout=20, transport=None, cdp_url=None)`. Its `webshot()`, `from_html()` and `capture()` methods accept the same capture options as the module functions. `renderer.browser` exposes the underlying `Chrome`, including its `pid` and `transport`.
 
-To use a browser that is already running, perhaps in another container, pass its browser-level CDP address as `cdp_url` (the `webSocketDebuggerUrl` from `/json/version`). nokap then launches nothing, gives each capture a fresh browser context, and only disconnects on close. The remote browser can't see your files, so capture URLs it can reach, or HTML strings with their resources embedded.
+To use a browser that is already running, perhaps in another container, pass its browser-level CDP address as `cdp_url` (the `webSocketDebuggerUrl` from `/json/version`). nokap then launches nothing, gives each capture a fresh browser context, and only disconnects on close. The remote browser can't see your files, so capture URLs it can reach, or HTML strings with their resources embedded or a `base_url` it can reach.
 
 <p align="center">
   <picture>
@@ -255,7 +268,9 @@ The architecture:
 | **Diagnostics** | Script errors, failed requests, missing fonts and blank images, with `strict=True` to fail on them |
 | **Zoom/scale** | Produce retina-quality (2×, 3×) images |
 | **Expand/padding** | Add whitespace around captured elements |
-| **Local HTML** | Render HTML strings or local `.html` files |
+| **Local HTML** | Render HTML strings or local `.html` files, with relative paths resolved against a `base_url` |
+| **Emulation** | Dark or light color scheme, reduced motion, print or screen styles, and a transparent or colored background |
+| **CLI for scripts** | JSON output with `--json`, HTML from stdin and images to stdout |
 | **Viewport control** | Set width/height for responsive layouts |
 | **Custom User-Agent** | Override the browser UA string |
 | **Auto-cleanup** | Chrome process managed via `atexit` |

@@ -5,15 +5,13 @@ import inspect
 import logging
 import socket
 import ssl
-import tempfile
 import time
-from collections.abc import Generator
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from websockets.exceptions import InvalidStatus
 
@@ -31,7 +29,14 @@ from ._pdf import capture_element_pdf, capture_pdf, pdf_preview
 from ._pipe import SyncPipeCDP
 from ._screenshot import check_blank, inline_image, screenshot_clip, shoot
 from ._session import Session
-from ._types import CaptureFormat, ImageFormat, PaperSize, WaitUntil
+from ._types import (
+    CaptureFormat,
+    ColorScheme,
+    ImageFormat,
+    Media,
+    PaperSize,
+    WaitUntil,
+)
 from ._utils import file_url, is_url
 from ._wait import check_wait_options, settle, wait_for_conditions
 
@@ -220,8 +225,9 @@ logger = logging.getLogger("nokap")
 
 _WAIT_UNTIL = ("load", "domcontentloaded", "networkidle")
 
-# Where a remote renderer loads the HTML of an `html=` capture from. The
-# `.invalid` domain is reserved, so it can't be anyone's real site.
+# Where the HTML of an `html=` capture is loaded from when it has no base URL
+# (or a local one, on a remote renderer). The `.invalid` domain is reserved,
+# so it can't be anyone's real site.
 REMOTE_HTML_URL = "https://nokap.invalid/"
 
 # The convenience functions share one renderer. Explicit instances own theirs.
@@ -287,7 +293,12 @@ def capture(
     margins: float | tuple[float, float, float, float] = 0.5,
     landscape: bool = False,
     print_background: bool = False,
+    color_scheme: ColorScheme = "light",
+    reduced_motion: bool = False,
+    media: Media | None = None,
+    background: str | None = None,
     encoding: str = "utf-8",
+    base_url: str | Path | None = ".",
 ) -> Capture:
     """
     Capture a web page or HTML as an image or PDF, and describe the result.
@@ -321,8 +332,15 @@ def capture(
     quality
         JPEG or WebP quality, from 0 to 100. Ignored for PNG and PDF.
     encoding
-        Character encoding of `html` for local rendering. A remote renderer
-        sends it as UTF-8, and relative paths in it have nothing to load from.
+        Character encoding to send `html` to the browser in, which it reports
+        as `document.characterSet`.
+    base_url
+        What relative paths in `html` (to images, stylesheets, scripts or
+        links) resolve against: a directory or file, or an http, https or
+        `file:` URL. The page is loaded from there, so it has that origin.
+        Defaults to the current directory. None resolves them against
+        nothing, so they don't load. A remote renderer can't see local files,
+        so it only uses an http or https `base_url`.
 
     The other options are as for `webshot()`.
 
@@ -376,7 +394,12 @@ def capture(
         margins=margins,
         landscape=landscape,
         print_background=print_background,
+        color_scheme=color_scheme,
+        reduced_motion=reduced_motion,
+        media=media,
+        background=background,
         encoding=encoding,
+        base_url=base_url,
     )[0]
 
 
@@ -407,7 +430,12 @@ def _capture(
     margins: float | tuple[float, float, float, float] = 0.5,
     landscape: bool = False,
     print_background: bool = False,
+    color_scheme: ColorScheme = "light",
+    reduced_motion: bool = False,
+    media: Media | None = None,
+    background: str | None = None,
     encoding: str = "utf-8",
+    base_url: str | Path | None = ".",
     inline: int | None = None,
 ) -> tuple[Capture, Capture | None]:
     """
@@ -431,8 +459,20 @@ def _capture(
         )
     if not timeout > 0:
         raise ValueError(f"'timeout' must be a positive number, not {timeout}.")
+    if color_scheme not in ("light", "dark"):
+        raise ValueError(
+            f"'color_scheme' must be 'light' or 'dark', not {color_scheme!r}."
+        )
+    if media not in (None, "screen", "print"):
+        raise ValueError(f"'media' must be 'screen' or 'print', not {media!r}.")
     out_file = None if file is None else Path(file).resolve()
     fmt = resolve_format(out_file, format)
+    if (
+        fmt == "jpeg"
+        and background is not None
+        and background.strip().lower() == "transparent"
+    ):
+        raise ValueError(_NO_JPEG_ALPHA.format(background=background))
 
     options: dict[str, Any] = {
         "renderer": renderer,
@@ -455,21 +495,30 @@ def _capture(
         "margins": margins,
         "landscape": landscape,
         "print_background": print_background,
+        "color_scheme": color_scheme,
+        "reduced_motion": reduced_motion,
+        "media": media,
+        "background": background,
         "inline": inline,
     }
     remote = renderer is not None and renderer._remote
     if html is not None:
         page_url = None
-        if remote:
-            # A browser elsewhere can't open a local file, so nokap serves it
-            data, timing, diagnostics, image = _render(
-                REMOTE_HTML_URL, None, fmt, document=html, **options
-            )
+        base = None if base_url is None else _base_url(base_url)
+        if base is None:
+            source, hint = REMOTE_HTML_URL, _NO_BASE_HINT
+        elif remote and not base.startswith(("http:", "https:")):
+            # A browser elsewhere can't see local files
+            source, hint = REMOTE_HTML_URL, _REMOTE_HINT
         else:
-            with _html_file(html, encoding) as source:
-                data, timing, diagnostics, image = _render(
-                    file_url(source), None, fmt, **options
-                )
+            source, hint = base, _BASE_HINT.format(base=base)
+        data, timing, diagnostics, image = _render(
+            source,
+            None,
+            fmt,
+            document=(html, encoding, hint),
+            **options,
+        )
     else:
         assert url is not None
         if remote:
@@ -508,28 +557,45 @@ def _capture(
     )
 
 
-@contextmanager
-def _html_file(html: str, encoding: str) -> Generator[Path]:
-    """Write `html` to a temporary file, removed afterwards."""
-    with tempfile.NamedTemporaryFile(
-        mode="w",
-        suffix=".html",
-        encoding=encoding,
-        delete=False,
-    ) as f:
-        # Ensure charset meta tag is present for proper rendering. It goes on
-        # the first line, so line numbers in diagnostics match the HTML's.
-        if "<meta" not in html.lower() or "charset" not in html.lower():
-            html = f'<meta charset="{encoding}">' + html
-        f.write(html)
-        tmp_path = Path(f.name)
-    try:
-        yield tmp_path
-    finally:
-        try:
-            tmp_path.unlink()
-        except OSError:
-            pass
+_NO_JPEG_ALPHA = (
+    "JPEG has no transparency, so 'background' can't be {background!r}. "
+    "Use PNG or WebP, or an opaque color."
+)
+_BASE_HINT = (
+    "Relative paths in the HTML resolve against {base}. Set base_url= to "
+    "where they're relative to."
+)
+_NO_BASE_HINT = (
+    "With base_url=None, relative paths in the HTML have nothing to load "
+    "from. Set base_url= to the directory or site they're relative to."
+)
+_REMOTE_HINT = (
+    "Relative paths in HTML from a string have nothing to load from on a "
+    "remote browser. Use URLs the browser can reach, put the resource in the "
+    "HTML, or set base_url= to an http or https URL."
+)
+
+
+def _base_url(base_url: str | Path) -> str:
+    """The URL that relative paths in HTML resolve against, for `base_url`."""
+    if isinstance(base_url, str):
+        parts = urlsplit(base_url)
+        scheme = parts.scheme.lower()
+        if scheme in ("http", "https", "file"):
+            return urlunsplit(parts._replace(path=parts.path or "/", fragment=""))
+        # One letter is a Windows drive
+        if len(scheme) > 1:
+            raise ValueError(
+                "'base_url' must be a path, or an http, https or file URL, "
+                f"not {base_url!r}."
+            )
+    path = Path(base_url).resolve()
+    url = file_url(path)
+    # A directory's URL ends with a slash, or its own name would be dropped
+    directory = path.is_dir() or str(base_url).endswith(("/", "\\"))
+    if directory and not url.endswith("/"):
+        url += "/"
+    return url
 
 
 def _render(
@@ -557,8 +623,12 @@ def _render(
     margins: float | tuple[float, float, float, float],
     landscape: bool,
     print_background: bool,
+    color_scheme: ColorScheme,
+    reduced_motion: bool,
+    media: Media | None,
+    background: str | None,
     inline: int | None,
-    document: str | None = None,
+    document: tuple[str, str, str] | None = None,
 ) -> tuple[
     bytes,
     dict[str, float],
@@ -570,7 +640,8 @@ def _render(
     the problems noticed, and the image for a model that `inline` asks for.
 
     `page_url` is what to call the page in messages: `url`, or None when it's
-    the HTML of an `html=` capture. With `document`, the tab gets that HTML
+    the HTML of an `html=` capture. With `document`, the HTML, its encoding
+    and a hint for its relative paths that don't load, the tab gets that HTML
     from `url` instead of fetching it.
     """
     timing: dict[str, float] = {}
@@ -604,10 +675,29 @@ def _render(
         check_wait_options(session, wait_for, wait_js)
         if useragent:
             session.set_user_agent(useragent)
-        if page_url is None:
-            session.monitor.html_url = url
+        # Set both, so the page doesn't get the system's
+        motion = "reduce" if reduced_motion else "no-preference"
+        session.emulate_media(
+            media or "",
+            {"prefers-color-scheme": color_scheme, "prefers-reduced-motion": motion},
+        )
+        if background is not None:
+            rgba = session.parse_color(background)
+            if rgba is None:
+                raise ValueError(
+                    f"'background' must be a CSS color, not {background!r}."
+                )
+            if fmt == "jpeg" and rgba[3] < 255:
+                raise ValueError(_NO_JPEG_ALPHA.format(background=background))
+            session.set_background(rgba)
         if document is not None:
-            session.serve_html(url, document)
+            html, encoding, hint = document
+            session.monitor.html_url = url
+            session.monitor.html_hint = hint
+            # Only nokap's own URL has nothing else to load
+            session.serve_html(
+                url, html, encoding=encoding, whole_origin=url == REMOTE_HTML_URL
+            )
 
         # One budget for loading and every wait; `delay` comes on top
         deadline = time.monotonic() + timeout
@@ -616,7 +706,7 @@ def _render(
         except PageLoadTimeout as error:
             if page_url == url:
                 raise
-            # Name the HTML, not its temporary file
+            # Name the HTML, not its base URL
             raise PageLoadTimeout(page_url, timeout, error.condition) from None
         lap("navigate")
 
@@ -678,6 +768,7 @@ def _render(
                 margins=margins,
                 landscape=landscape,
                 max_size=inline_size,
+                media=media or "print",
             )
             lap("inline")
         return data, timing, tuple(session.diagnostics), image
@@ -711,6 +802,10 @@ def webshot(
     margins: float | tuple[float, float, float, float] = 0.5,
     landscape: bool = False,
     print_background: bool = False,
+    color_scheme: ColorScheme = "light",
+    reduced_motion: bool = False,
+    media: Media | None = None,
+    background: str | None = None,
 ) -> Path:
     """
     Take a screenshot or PDF of a web page.
@@ -790,6 +885,23 @@ def webshot(
         Whether to use landscape orientation for PDF output.
     print_background
         Whether to print CSS backgrounds in PDF output.
+    color_scheme
+        `"light"` or `"dark"`: the color scheme the page's
+        `prefers-color-scheme` media queries see. It's light unless set, rather
+        than the system's, so captures look the same on every machine.
+    reduced_motion
+        Tell the page that the user prefers reduced motion (its
+        `prefers-reduced-motion: reduce` media queries match), which turns
+        off animations on many sites. Without it, they see no preference, rather
+        than the system's.
+    media
+        `"screen"` or `"print"`: the CSS media type to draw with. None draws
+        images with screen styles and PDFs with print styles.
+    background
+        A CSS color (such as `"#f4f4f4"` or `"rebeccapurple"`) to draw where
+        the page has no background of its own, instead of white.
+        `"transparent"` leaves those pixels transparent in a PNG or WebP;
+        JPEG can't be transparent. Backgrounds the page sets still draw.
 
     Returns
     -------
@@ -829,6 +941,10 @@ def webshot(
             margins=margins,
             landscape=landscape,
             print_background=print_background,
+            color_scheme=color_scheme,
+            reduced_motion=reduced_motion,
+            media=media,
+            background=background,
         )
     )
 
@@ -839,6 +955,7 @@ def from_html(
     *,
     selector: str | list[str] | None = "html",
     encoding: str = "utf-8",
+    base_url: str | Path | None = ".",
     renderer: Renderer | None = None,
     **kwargs: Any,
 ) -> Path:
@@ -866,9 +983,12 @@ def from_html(
         rendered at their natural width. The default doesn't apply when
         `cliprect=` is given.
     encoding
-        Character encoding for a local HTML file. Remote renderers send the
-        HTML string as UTF-8. Relative paths in it have nothing to load from
-        there, so use URLs the browser can reach or embed the resources.
+        Character encoding to send the HTML to the browser in.
+    base_url
+        What relative paths in the HTML resolve against: a directory or file,
+        or an http, https or `file:` URL. Defaults to the current directory.
+        None resolves them against nothing, so they don't load. A remote
+        renderer only uses an http or https `base_url`.
     renderer
         Renderer to borrow for this capture. If None, use the shared default.
         This function does not close an explicit renderer.
@@ -895,6 +1015,7 @@ def from_html(
             file=file,
             selector=selector,
             encoding=encoding,
+            base_url=base_url,
             renderer=renderer,
             **kwargs,
         )

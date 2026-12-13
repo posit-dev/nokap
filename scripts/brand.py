@@ -12,9 +12,9 @@ monoline strokes, so there's no font to load. From the one geometry come:
 - a social card for link previews; and
 - `geometry.json`, the pieces the homepage's script animates.
 
-The PNGs are rendered by nokap itself: each picture is captured twice, over white and over
-black, and the two captures give back the exact alpha of every pixel. Run it again after
-changing anything here (it needs Chrome, and Pillow and NumPy for the PNGs):
+The PNGs are rendered by nokap itself, over a transparent background, so they keep the alpha
+of every pixel. Run it again after changing anything here (it needs Chrome, and Pillow and
+NumPy for the PNGs):
 
     python scripts/brand.py
 """
@@ -636,28 +636,18 @@ def _page(svg: str, width: float, height: float, bg: str) -> str:
 def rasterize(renderer, svg: str, width: int, height: int, files: list[tuple[Path, int, int]], opaque: str | None = None):
     """Render an SVG with nokap and save it at each (file, width, height).
 
-    Each picture is captured large, once over white and once over black: where a pixel is
-    covered, the two agree; where it's clear, they're 255 apart. That gives back its alpha
-    (and its color, which is the capture over black divided by it). The big picture is then
+    Each picture is captured large, over a transparent background (or `opaque`), and then
     downsampled in premultiplied form, so edges stay clean at every size.
     """
     import numpy as np
     from PIL import Image
 
     zoom = max(1, min(4, 4096 / max(width, height)))
-    shots = {}
-    for bg in ([opaque] if opaque else ["#ffffff", "#000000"]):
-        tmp = OUT / f".tmp-{bg[1:]}.png"
-        renderer.from_html(_page(svg, width, height, bg), tmp, selector="#s", zoom=zoom, delay=0.05)
-        shots[bg] = np.asarray(Image.open(tmp).convert("RGB"), dtype=np.float64)
-        tmp.unlink()
-    if opaque:
-        rgb, alpha = shots[opaque], np.full(shots[opaque].shape[:2], 255.0)
-        premult = rgb
-    else:
-        w, b = shots["#ffffff"], shots["#000000"]
-        alpha = np.clip(255 - (w - b).mean(axis=2), 0, 255)
-        premult = b  # (Over black, the color is already multiplied by its alpha)
+    bg = opaque or "transparent"
+    shot = renderer.capture(html=_page(svg, width, height, bg), selector="#s", zoom=zoom, delay=0.05, background=bg)
+    rgba = np.asarray(Image.open(io.BytesIO(shot.data)).convert("RGBA"), dtype=np.float64)
+    alpha = rgba[..., 3]
+    premult = rgba[..., :3] * alpha[..., None] / 255
 
     def resample(channel, size):
         return np.asarray(Image.fromarray(channel.astype(np.float32), mode="F").resize(size, Image.Resampling.LANCZOS))

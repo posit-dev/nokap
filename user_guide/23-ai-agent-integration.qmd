@@ -90,6 +90,10 @@ screenshot_url(
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
   max_size: int,         # Longest edge of the returned image (default: 1568; 0 for no limit)
+  color_scheme: str,     # "light" or "dark" (default: light)
+  reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
+  media: str,            # "screen" or "print" (default: screen)
+  background: str,       # CSS color where the page has none, or "transparent"
 )
 ```
 
@@ -112,6 +116,11 @@ screenshot_html(
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
   max_size: int,         # Longest edge of the returned image (default: 1568; 0 for no limit)
+  color_scheme: str,     # "light" or "dark" (default: light)
+  reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
+  media: str,            # "screen" or "print" (default: screen)
+  background: str,       # CSS color where the page has none, or "transparent"
+  base_url: str,         # Where relative paths resolve (default: the server's directory)
 )
 ```
 
@@ -136,13 +145,18 @@ generate_pdf(
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
   max_size: int,         # Longest edge of the preview image (default: 1568; 0 for no limit)
+  color_scheme: str,     # "light" or "dark" (default: light)
+  reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
+  media: str,            # "screen" or "print" (default: print)
+  background: str,       # CSS color where the page has none, or "transparent"
+  base_url: str,         # For raw HTML: where relative paths resolve (default: the server's directory)
 )
 ```
 
 Each capture tool saves the full capture to `file` and returns it for the agent to look at:
 
 - `screenshot_url` and `screenshot_html` return a JSON summary and the image itself.
-- `generate_pdf` returns the JSON summary, the PDF as an embedded `application/pdf` resource, and a PNG preview that Chrome draws with the page's print styles. For a full-page PDF, the preview shows the first page's printable area. For an element-bounded PDF, it shows the element.
+- `generate_pdf` returns the JSON summary, the PDF as an embedded `application/pdf` resource, and a PNG preview that Chrome draws with the same styles as the PDF (print styles, unless `media` is `"screen"`). For a full-page PDF, the preview shows the first page's printable area. For an element-bounded PDF, it shows the element.
 
 If the image is bigger than `max_size` on either edge, the agent gets a copy that Chrome draws smaller, so the text stays sharp. The file keeps the full size. The default of 1568 pixels suits most vision models. If a PNG would be over 1 MB, the agent gets a WebP instead.
 
@@ -157,6 +171,8 @@ The JSON has `"status": "success"` and these keys:
 When a capture fails, the result is only the JSON, with `"status": "error"` and the message in `"error"`.
 
 For a page that draws its content after it loads, an agent should pass `wait_for` (or `wait_js`) rather than a longer `delay`: the capture happens as soon as the content is there, and a timeout says what never appeared.
+
+Relative paths in raw HTML resolve against `base_url`, which defaults to the server's working directory: wherever the client started it, often not where the agent's files are. An agent rendering HTML that links to local stylesheets or images should pass `base_url` as their directory, or an http or https URL for a site's paths.
 
 #### `doctor`
 
@@ -253,6 +269,87 @@ Vision models scale down a big image before they look at it, which blurs small t
 shot = nokap.capture("https://example.com", vwidth=1600, zoom=2, max_size=1568)
 shot.width, shot.height  # (1568, ...) rather than (3200, ...)
 ```
+
+### Sending the Capture to a Model
+
+Each LLM library wants the image in its own shape, and a `Capture` has the pieces for each: `data_url()`, or `base64()` with `mime_type`. With [chatlas](https://posit-dev.github.io/chatlas/), pass the `data:` URL to `content_image_url()`:
+
+```{python}
+#| eval: false
+import chatlas
+
+import nokap
+
+shot = nokap.capture("https://example.com", max_size=1568)
+
+chat = chatlas.ChatAnthropic(model="claude-opus-5")
+chat.chat("What's on this page?", chatlas.content_image_url(shot.data_url()))
+```
+
+With the [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-python), the image is a base64 block:
+
+```{python}
+#| eval: false
+import anthropic
+
+client = anthropic.Anthropic()
+message = client.messages.create(
+    model="claude-opus-5",
+    max_tokens=1024,
+    messages=[
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "image",
+                    "source": {
+                        "type": "base64",
+                        "media_type": shot.mime_type,
+                        "data": shot.base64(),
+                    },
+                },
+                {"type": "text", "text": "What's on this page?"},
+            ],
+        }
+    ],
+)
+print(message.content[0].text)
+```
+
+With the [OpenAI SDK](https://github.com/openai/openai-python)'s Responses API, the `data:` URL goes in an `input_image`:
+
+```{python}
+#| eval: false
+import openai
+
+client = openai.OpenAI()
+response = client.responses.create(
+    model="gpt-5",
+    input=[
+        {
+            "role": "user",
+            "content": [
+                {"type": "input_image", "image_url": shot.data_url()},
+                {"type": "input_text", "text": "What's on this page?"},
+            ],
+        }
+    ],
+)
+print(response.output_text)
+```
+
+To give the model what it can't see in the image, add `shot.to_dict()` as text, or return it as the result of a tool call. All three APIs take PNG, JPEG and WebP.
+
+### The CLI for Agents
+
+An agent that runs shell commands can use the CLI instead. With `--json`, each command prints one JSON object with `"schema": 1` and a `"status"`, so the agent reads the result rather than parsing prose. A capture's object has the same keys as `Capture.to_dict()`, diagnostics included. An error is `{"status": "error", "error": {"type": ..., "message": ..., "hint": ...}}`, with a non-zero exit code:
+
+```bash
+nokap --json webshot https://example.com page.png --selector main
+nokap --json doctor
+```
+
+With `-` as the output, the image goes to stdout and the JSON to stderr; `from-html -` reads the HTML from stdin. See [JSON Output](13-cli.qmd#json-output) for the details.
 
 ## Agent Skills
 

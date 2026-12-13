@@ -6,6 +6,8 @@ from typing import Literal
 ImageFormat = Literal["png", "jpeg", "webp"]
 CaptureFormat = Literal["png", "jpeg", "webp", "pdf"]
 WaitUntil = Literal["load", "domcontentloaded", "networkidle"]
+ColorScheme = Literal["light", "dark"]
+Media = Literal["screen", "print"]
 PaperSize = Literal[
     "letter", "legal", "tabloid", "ledger", "a0", "a1", "a2", "a3", "a4", "a5", "a6"
 ]

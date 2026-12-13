@@ -177,6 +177,64 @@ def test_pdf_comes_with_a_preview(calls: list[dict[str, Any]]) -> None:
     assert isinstance(preview, ImageContent) and preview.mimeType == "image/png"
 
 
+EMULATION = {
+    "color_scheme": "dark",
+    "reduced_motion": True,
+    "media": "print",
+    "background": "transparent",
+}
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("screenshot_url", {"url": "https://example.com"}),
+        ("screenshot_html", {"html": "<p>x</p>"}),
+        ("generate_pdf", {"source": "<p>x</p>"}),
+    ],
+)
+def test_emulation_options(
+    calls: list[dict[str, Any]], tool: str, arguments: dict[str, Any]
+) -> None:
+    tools = {tool.name: tool for tool in asyncio.run(mcp.list_tools())}
+    assert set(tools[tool].inputSchema["properties"]) >= set(EMULATION)
+    call(tool, arguments)
+    assert not set(EMULATION) & set(calls[0])
+    call(tool, {**arguments, **EMULATION})
+    assert {name: calls[1][name] for name in EMULATION} == EMULATION
+
+
+def test_a_pdf_note_names_its_media(calls: list[dict[str, Any]]) -> None:
+    assert "print styles" in call("generate_pdf", {"source": "<p>x</p>"})["note"]
+    screen = call("generate_pdf", {"source": "<p>x</p>", "media": "screen"})
+    assert "screen styles" in screen["note"]
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("screenshot_html", {"html": "<p>x</p>"}),
+        ("generate_pdf", {"source": "<p>x</p>"}),
+    ],
+)
+def test_base_url_for_html(
+    calls: list[dict[str, Any]], tool: str, arguments: dict[str, Any]
+) -> None:
+    tools = {tool.name: tool for tool in asyncio.run(mcp.list_tools())}
+    assert "base_url" in tools[tool].inputSchema["properties"]
+    call(tool, arguments)
+    call(tool, {**arguments, "base_url": "https://example.com/docs/"})
+    assert [kwargs["base_url"] for kwargs in calls] == [
+        ".",
+        "https://example.com/docs/",
+    ]
+
+
+def test_no_base_url_for_a_pdf_of_a_url(calls: list[dict[str, Any]]) -> None:
+    call("generate_pdf", {"source": "https://example.com"})
+    assert "base_url" not in calls[0]
+
+
 def test_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     def capture(**_: Any) -> None:
         raise nokap.SelectorError("#missing")

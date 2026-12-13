@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-import tempfile
 import threading
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -156,12 +155,62 @@ _WAIT_PROPERTIES: dict[str, Any] = {
     },
 }
 
-_WAIT_OPTIONS = tuple(_WAIT_PROPERTIES)
+# How the page is drawn, the same for each capture tool
+_EMULATION_PROPERTIES: dict[str, Any] = {
+    "color_scheme": {
+        "type": "string",
+        "description": (
+            "The color scheme the page's prefers-color-scheme media queries "
+            "see: 'light' or 'dark'. Defaults to light, whatever the "
+            "system's is."
+        ),
+        "enum": ["light", "dark"],
+        "default": "light",
+    },
+    "reduced_motion": {
+        "type": "boolean",
+        "description": (
+            "Tell the page the user prefers reduced motion, which turns off "
+            "animations on many sites."
+        ),
+        "default": False,
+    },
+    "media": {
+        "type": "string",
+        "description": (
+            "CSS media type to draw with: 'screen' or 'print'. Defaults to "
+            "screen for images and print for PDFs."
+        ),
+        "enum": ["screen", "print"],
+    },
+    "background": {
+        "type": "string",
+        "description": (
+            "CSS color to draw where the page has no background of its own, "
+            "instead of white. 'transparent' leaves those pixels transparent "
+            "(PNG or WebP only)."
+        ),
+    },
+}
+
+# The options passed on as they are, when given
+_PASSED_ON = (*_WAIT_PROPERTIES, *_EMULATION_PROPERTIES)
+
+_BASE_URL_PROPERTY: dict[str, Any] = {
+    "base_url": {
+        "type": "string",
+        "description": (
+            "Directory, file or http/https URL that relative paths in the HTML "
+            "(to images, stylesheets or scripts) resolve against. Defaults to "
+            "the server's working directory."
+        ),
+    }
+}
 
 
-def _wait_options(arguments: dict[str, Any]) -> dict[str, Any]:
-    """The waiting options given to a tool."""
-    return {name: arguments[name] for name in _WAIT_OPTIONS if name in arguments}
+def _passed_on(arguments: dict[str, Any]) -> dict[str, Any]:
+    """The waiting and drawing options given to a tool."""
+    return {name: arguments[name] for name in _PASSED_ON if name in arguments}
 
 
 # The long edge of an image a vision model takes without scaling it down
@@ -192,7 +241,7 @@ def _capture(arguments: dict[str, Any], **options: Any) -> tuple[Capture, Captur
             renderer=renderer,
             inline=arguments.get("max_size", _MAX_SIZE),
             **options,
-            **_wait_options(arguments),
+            **_passed_on(arguments),
         )
     except ConnectionError_:
         # The browser is gone, or unreachable; the next capture starts another
@@ -311,6 +360,7 @@ async def list_tools() -> list[Tool]:
                         "default": 0.2,
                     },
                     **_WAIT_PROPERTIES,
+                    **_EMULATION_PROPERTIES,
                     **_max_size_property("the image returned"),
                 },
                 "required": ["url"],
@@ -384,7 +434,9 @@ async def list_tools() -> list[Tool]:
                         ),
                         "default": 0.2,
                     },
+                    **_BASE_URL_PROPERTY,
                     **_WAIT_PROPERTIES,
+                    **_EMULATION_PROPERTIES,
                     **_max_size_property("the image returned"),
                 },
                 "required": ["html"],
@@ -399,7 +451,8 @@ async def list_tools() -> list[Tool]:
                 "Element-bounded PDFs preserve selectable text. Saves the PDF "
                 "to `file`, and returns a JSON summary, the PDF itself, and a "
                 "preview image of its first page (or the element) to look at, "
-                "drawn by Chrome with the page's print styles."
+                "drawn by Chrome with the page's print styles (or those of "
+                "`media`)."
             ),
             inputSchema={
                 "type": "object",
@@ -484,7 +537,9 @@ async def list_tools() -> list[Tool]:
                         ),
                         "default": 0.2,
                     },
+                    **_BASE_URL_PROPERTY,
                     **_WAIT_PROPERTIES,
+                    **_EMULATION_PROPERTIES,
                     **_max_size_property("the preview image"),
                 },
                 "required": ["source"],
@@ -539,6 +594,7 @@ def _handle_screenshot_html(arguments: dict[str, Any]) -> list[_Content]:
         result, image = _capture(
             arguments,
             html=arguments["html"],
+            base_url=arguments.get("base_url", "."),
             file=arguments.get("file", "screenshot.png"),
             selector=arguments.get("selector", "html"),
             vwidth=arguments.get("vwidth", 992),
@@ -560,6 +616,7 @@ def _handle_generate_pdf(arguments: dict[str, Any]) -> list[_Content]:
     selector: str | None = arguments.get("selector")
     page_size = cast(PaperSize, arguments.get("page_size", "letter"))
     landscape: bool = arguments.get("landscape", False)
+    media: str = arguments.get("media") or "print"
 
     try:
         options: dict[str, Any] = {
@@ -575,7 +632,11 @@ def _handle_generate_pdf(arguments: dict[str, Any]) -> list[_Content]:
         }
         # Determine if source is a URL/path or raw HTML
         if not is_url(source) and not Path(source).exists():
-            options |= {"html": source, "selector": selector or "html"}
+            options |= {
+                "html": source,
+                "selector": selector or "html",
+                "base_url": arguments.get("base_url", "."),
+            }
         else:
             options |= {"url": source, "selector": selector}
         result, image = _capture(arguments, **options)
@@ -588,7 +649,7 @@ def _handle_generate_pdf(arguments: dict[str, Any]) -> list[_Content]:
             note=(
                 "The image shown is a preview of the "
                 + ("element" if element else "first page's printable area")
-                + ", drawn by Chrome with the page's print styles."
+                + f", drawn by Chrome with the page's {media} styles."
             ),
             mode="element-bounded" if element else "full-page",
             page_size=None if element else page_size,
@@ -649,18 +710,14 @@ def _handle_doctor(arguments: dict[str, Any]) -> list[_Content]:
         import nokap
 
         try:
-            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
-                test_file = Path(f.name)
-
             # With the browser the tools use, which this starts if need be
-            nokap.from_html(
-                "<html><body><p>nokap test</p></body></html>",
-                test_file,
+            test = nokap.capture(
+                html="<html><body><p>nokap test</p></body></html>",
+                selector="html",
                 renderer=_get_renderer(),
             )
             results["test_capture"] = "success"
-            results["test_file_size"] = test_file.stat().st_size
-            test_file.unlink(missing_ok=True)
+            results["test_file_size"] = len(test.data)
         except Exception as e:
             results["test_capture"] = "failed"
             results["test_error"] = str(e)
@@ -734,6 +791,9 @@ async def read_resource(uri: AnyUrl) -> str:
                     "Page load delay for JavaScript content",
                     "Diagnostics: script errors, failed requests, blank images",
                     "Expand/padding around selectors",
+                    "Dark mode, reduced motion, screen or print media, and a "
+                    "transparent or colored default background",
+                    "Relative paths in HTML strings resolved against base_url",
                     "Images returned inline, scaled down to max_size (default "
                     f"{_MAX_SIZE}) while the saved file keeps its full size",
                     "PDFs returned as an embedded resource, with a preview "
@@ -850,7 +910,7 @@ Consider these factors and provide specific recommendations:
    - `nokap.from_html(html_str, file)`: For HTML strings (Great Tables, Plotly)
 
 3. **Selector strategy:**
-   - No selector: Captures the viewport only
+   - No selector: Captures the whole page, including content below the fold
    - `selector="html"`: Captures the full document (handles scroll)
    - `selector="table"` / `selector=".class"` / `selector="#id"`: Element-bounded
 

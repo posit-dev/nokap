@@ -163,6 +163,53 @@ nokap.webshot("https://example.com", "instant.png", delay=0)
 
 Every capture also notes what went wrong along the way: script errors, failed requests, fonts that didn't load, and an image that's blank (often a sign of waiting too little). See [Diagnostics](21-error-handling.qmd#diagnostics) for how to read them, and `strict=True` to make them fail the capture.
 
+## Dark Mode, Print Styles and Backgrounds
+
+Chrome can tell the page it's in a different setting, so it draws itself the way it would there.
+
+### `color_scheme`: light or dark
+
+`color_scheme="dark"` makes the page's `prefers-color-scheme: dark` media queries match, so a site with a dark theme draws it:
+
+```{python}
+#| eval: false
+nokap.webshot("https://example.com", "dark.png", color_scheme="dark")
+nokap.webshot("https://example.com", "light.png", color_scheme="light")
+```
+
+Without it, the page sees light, whatever the system's color scheme is, so a capture looks the same on every machine.
+
+### `reduced_motion`
+
+`reduced_motion=True` makes `prefers-reduced-motion: reduce` match. Many sites then turn off their animations and transitions, which makes for steadier screenshots than a longer `delay`. Without it, the page sees no preference, even on a system set to reduce motion.
+
+### `media`: screen or print
+
+`media="print"` draws a screenshot with the page's print styles, so you can see what a PDF would look like. A PDF uses print styles already; `media="screen"` gives it the screen ones instead, for a PDF that looks like the page on screen:
+
+```{python}
+#| eval: false
+nokap.webshot("report.html", "print-preview.png", media="print")
+nokap.webshot("dashboard.html", "dashboard.pdf", media="screen", print_background=True)
+```
+
+### `background`
+
+Where the page has no background of its own, Chrome draws white. `background=` sets another CSS color, or `"transparent"` for no background at all, which suits logos, badges and charts that go on top of something else:
+
+```{python}
+#| eval: false
+nokap.from_html(
+    '<svg width="120" height="120"><circle cx="60" cy="60" r="50" fill="teal"/></svg>',
+    "logo.png",
+    selector="svg",
+    background="transparent",
+)
+nokap.webshot("page.html", "page.png", background="#f5f5f5")
+```
+
+A page's own background (on `html` or `body`) still covers it. Transparency needs PNG or WebP: a JPEG has no alpha channel, so `background="transparent"` (or any color that isn't opaque) with JPEG is a `ValueError`.
+
 ## Custom User-Agent
 
 Override the browser's User-Agent string:
@@ -178,7 +225,7 @@ nokap.webshot(
 
 ## From HTML Strings
 
-The `from_html()` function writes an HTML string to a temp file and screenshots it:
+The `from_html()` function renders an HTML string, without writing it to a file, and screenshots it:
 
 ```{python}
 #| eval: false
@@ -198,6 +245,19 @@ nokap.from_html(
     delay=0.5,
 )
 ```
+
+### Relative Paths
+
+Relative paths in the HTML, to images, stylesheets or scripts, resolve against `base_url`, which is the current directory by default. Set it to the directory they're relative to, or to a site:
+
+```{python}
+#| eval: false
+nokap.from_html('<img src="logo.png"> ...', "report.png", base_url="assets/")
+nokap.from_html('<link rel="stylesheet" href="/css/site.css"> ...', "page.png",
+                base_url="https://example.com/")
+```
+
+The page is then at that address as far as its scripts are concerned, as if the HTML were a file there. `base_url=None` gives the HTML no place of its own: relative paths don't load, and the [diagnostics](21-error-handling.qmd#diagnostics) say so. The HTML can be any size; there's no limit like that of a `data:` URL.
 
 ## Next Steps
 

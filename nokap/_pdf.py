@@ -7,7 +7,7 @@ from typing import Any
 from ._diagnostics import check_element_size
 from ._screenshot import inline_image, screenshot_clip
 from ._session import Session
-from ._types import ClipRect, Expand, ImageFormat, PaperSize, PDFOptions
+from ._types import ClipRect, Expand, ImageFormat, Media, PaperSize, PDFOptions
 
 # CSS pixels per inch (the CSS standard)
 _CSS_PX_PER_INCH = 96.0
@@ -325,13 +325,15 @@ def pdf_preview(
     margins: float | tuple[float, float, float, float] = 0.5,
     landscape: bool = False,
     max_size: int | None = None,
+    media: Media = "print",
 ) -> tuple[bytes, ImageFormat]:
     """
     An image of the PDF just printed, to show a model: a screenshot with the
-    print styles, of the element for an `element` PDF, or else of the first
-    page's printable area. No bigger than `max_size` on its long edge.
+    styles of `media` (those the PDF used), of the element for an `element`
+    PDF, or else of the first page's printable area. No bigger than `max_size`
+    on its long edge.
     """
-    session._send("Emulation.setEmulatedMedia", {"media": "print"})
+    session.emulate_media(media)
     if element:
         clip = screenshot_clip(session, selector, cliprect, expand, check=False)
     else:
