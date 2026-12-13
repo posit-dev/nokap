@@ -99,6 +99,13 @@ def cleanup():
     nokap.close()
 
 
+@pytest.fixture
+def renderer() -> Generator[nokap.Renderer]:
+    """A browser already running, so a test's timing leaves out its start."""
+    with nokap.Renderer() as renderer:
+        yield renderer
+
+
 def kinds(capture: nokap.Capture) -> list[tuple[str, str]]:
     return [(d.kind, d.severity) for d in capture.diagnostics]
 
@@ -119,10 +126,10 @@ class TestWaitFor:
         with pytest.raises(nokap.SelectorError):
             nokap.capture(html=late_box(), selector="#box")
 
-    def test_timeout_names_the_selector(self) -> None:
+    def test_timeout_names_the_selector(self, renderer: nokap.Renderer) -> None:
         start = time.monotonic()
         with pytest.raises(nokap.PageLoadTimeout) as caught:
-            nokap.capture(html=late_box(), wait_for="#nope", timeout=2)
+            renderer.capture(html=late_box(), wait_for="#nope", timeout=2)
         assert time.monotonic() - start < 5
         assert caught.value.condition == (
             "wait_for='#nope' to match a visible element (nothing matches it)"
@@ -170,10 +177,12 @@ class TestWaitJs:
             "wait_js='window.a.b' to be truthy (it last threw TypeError:"
         )
 
-    def test_timeout_with_a_pending_promise(self) -> None:
+    def test_timeout_with_a_pending_promise(self, renderer: nokap.Renderer) -> None:
         start = time.monotonic()
         with pytest.raises(nokap.PageLoadTimeout, match="promise hadn't settled"):
-            nokap.capture(html="<p>x</p>", wait_js="new Promise(() => {})", timeout=2)
+            renderer.capture(
+                html="<p>x</p>", wait_js="new Promise(() => {})", timeout=2
+            )
         assert time.monotonic() - start < 5
 
     def test_invalid_expression(self) -> None:
@@ -209,11 +218,11 @@ class TestWaitUntil:
         assert caught.value.condition == "the page to load"
         assert caught.value.url == f"{server}/slow-image.html"
 
-    def test_a_slow_response(self, server: str) -> None:
+    def test_a_slow_response(self, server: str, renderer: nokap.Renderer) -> None:
         # Chrome doesn't answer Page.navigate until the response arrives
         start = time.monotonic()
         with pytest.raises(nokap.PageLoadTimeout) as caught:
-            nokap.capture(f"{server}/slow-page.html", timeout=1)
+            renderer.capture(f"{server}/slow-page.html", timeout=1)
         assert time.monotonic() - start < 2.5
         assert caught.value.condition == "the page to load"
 
@@ -226,12 +235,14 @@ class TestWaitUntil:
         )
         assert cap.height == 30
 
-    def test_one_budget_for_load_and_waits(self, server: str) -> None:
+    def test_one_budget_for_load_and_waits(
+        self, server: str, renderer: nokap.Renderer
+    ) -> None:
         # The page is idle after about 2.7 seconds, so the wait has the rest
         # of the 5: separate budgets would take 7.7 seconds or more
         start = time.monotonic()
         with pytest.raises(nokap.PageLoadTimeout, match="wait_for='#nope'"):
-            nokap.capture(
+            renderer.capture(
                 f"{server}/slower-fetch.html",
                 wait_until="networkidle",
                 wait_for="#nope",
