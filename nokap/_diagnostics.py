@@ -44,9 +44,10 @@ class Diagnostic:
         What it's about: `"exception"` (an uncaught JavaScript error),
         `"console"` (a console warning or error), `"request"` (a request that
         failed or got a 4xx or 5xx response), `"font"` (a web font that didn't
-        load), `"selector"` (the selected element has no size), `"blank"`
-        (the image is a single color) or `"limit"` (more problems than were
-        kept).
+        load), `"blocked"` (a request that `block_network`, `allow_urls` or
+        the MCP server's limits stopped), `"selector"` (the selected element
+        has no size), `"blank"` (the image is a single color) or `"limit"`
+        (more problems than were kept).
     severity
         `"error"` when the capture is probably wrong, or `"warning"` when it
         may well be fine. Only errors make `strict=True` raise.
@@ -103,11 +104,13 @@ class PageMonitor:
         self._changed = threading.Condition()
         self._lifecycle: set[tuple[str, str]] = set()  # (loaderId, event name)
         self._open: dict[str, str] = {}  # in-flight requestId -> URL
+        self._frames: dict[str, str] = {}  # in-flight requestId -> frameId
         self._requests: dict[str, tuple[str, str]] = {}  # requestId -> (URL, type)
         self._last_request = time.monotonic()
         self._problems: list[Diagnostic] = []
         self._seen: set[Diagnostic] = set()
         self._dropped = 0
+        self._blocked: dict[str, str] = {}  # URL -> why it was blocked
         # The page's URL, after any redirects, for telling its own resources apart
         self.document_url: str | None = None
         # Where the HTML of an `html=` capture is loaded from (its base URL, or
@@ -117,6 +120,7 @@ class PageMonitor:
         self.html_hint: str | None = None
         listeners = {
             "Page.lifecycleEvent": self._on_lifecycle,
+            "Page.frameDetached": self._on_frame_detached,
             "Network.requestWillBeSent": self._on_request,
             "Network.responseReceived": self._on_response,
             "Network.loadingFinished": self._on_finished,
@@ -195,6 +199,27 @@ class PageMonitor:
                 )
             return problems
 
+    def blocked(self, url: str, reason: str) -> None:
+        """Note a request that a safety setting stopped, and why."""
+        with self._changed:
+            self._blocked[url] = reason
+        # Chrome asks for the favicon itself
+        if urlsplit(url).path != "/favicon.ico":
+            message = f"Blocked {url}: {reason}."
+            self.add(Diagnostic("blocked", "warning", message, url=url))
+
+    def block_reason(self, url: str) -> tuple[str, str] | None:
+        """
+        The URL that was blocked and why: `url` itself, if it was, or else the
+        last one (where `url` redirected to, for the page), or None.
+        """
+        with self._changed:
+            if url in self._blocked:
+                return url, self._blocked[url]
+            if self._blocked:
+                return next(reversed(self._blocked.items()))
+            return None
+
     def where(self, url: str | None, line: int | None) -> str:
         """Describe a place in a script, such as "the HTML, line 6"."""
         name = "the HTML" if url is not None and url == self.html_url else url
@@ -220,11 +245,22 @@ class PageMonitor:
             self._requests[request_id] = (url, params.get("type", "Other"))
             # A redirect reuses the ID, so the request stays open
             self._open[request_id] = url
+            self._frames[request_id] = params.get("frameId", "")
             self._last_request = time.monotonic()
             self._changed.notify_all()
 
+    def _on_frame_detached(self, params: dict[str, Any]) -> None:
+        # A frame that moves to a process of its own (a frame from another
+        # site) finishes loading there, so its requests never finish here
+        frame_id = params.get("frameId")
+        with self._changed:
+            gone = [rid for rid in self._open if self._frames.get(rid) == frame_id]
+        for request_id in gone:
+            self._done(request_id)
+
     def _done(self, request_id: str) -> None:
         with self._changed:
+            self._frames.pop(request_id, None)
             if self._open.pop(request_id, None) is not None:
                 self._last_request = time.monotonic()
                 self._changed.notify_all()
@@ -261,6 +297,9 @@ class PageMonitor:
             return
         with self._changed:
             url = self._requests.get(request_id, ("", ""))[0]
+            if url in self._blocked:
+                # Reported when it was blocked
+                return
         reason = params.get("errorText") or "failed"
         if params.get("blockedReason"):
             reason += f", blocked: {params['blockedReason']}"
