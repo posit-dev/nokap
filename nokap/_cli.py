@@ -1,35 +1,51 @@
 from __future__ import annotations
 
 import inspect
+import json
 import logging
 import os
 import sys
 import textwrap
+import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, TypeVar, cast, get_args
+from typing import Any, NoReturn, TypeVar, cast, get_args
 
 import click
 from click.core import ParameterSource
 
 import nokap
 from nokap._browser import find_chrome, is_headless_shell
-from nokap._errors import CaptureProblemError, ChromeNotFoundError, NokapError
-from nokap._types import PAPER_SIZES, WaitUntil
+from nokap._errors import (
+    CaptureProblemError,
+    ChromeNotFoundError,
+    NavigationError,
+    NokapError,
+    PageLoadTimeout,
+    SelectorError,
+)
+from nokap._types import PAPER_SIZES, Media, WaitUntil
 from nokap._utils import current_platform
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+# The version of the JSON that --json prints, in every object as "schema"
+SCHEMA = 1
 
 
 def _browser_type(path: str) -> str:
     return "chrome-headless-shell" if is_headless_shell(path) else "full browser"
 
 
+_JSON_HELP = "Print the result, or the error, as JSON."
+
+
 @click.group(invoke_without_command=True)
 @click.version_option(package_name="nokap", prog_name="nokap")
+@click.option("--json", "json_output", is_flag=True, help=_JSON_HELP)
 @click.pass_context
-def cli(ctx: click.Context) -> None:
+def cli(ctx: click.Context, json_output: bool) -> None:
     """Screenshots and PDFs from web pages. Powered by headless Chrome.
 
     nokap captures web pages and HTML content as PNG, JPEG, WebP, or PDF
@@ -37,14 +53,83 @@ def cli(ctx: click.Context) -> None:
     selectors, add padding, and produce element-bounded PDFs sized exactly
     to the content.
 
+    With --json (before or after the command), each command prints JSON
+    instead: one object, or for 'batch', one line per job and then a
+    summary. Each object has "schema": 1 and a "status" of "success" or
+    "error".
+
     \b
     Examples:
       nokap webshot https://example.com screenshot.png
       nokap from-html table.html table.pdf -s "table" -e 10
+      cat page.html | nokap from-html - - > page.png
+      nokap --json webshot https://example.com
       nokap doctor
     """
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
+
+
+def _json_option(command: F) -> F:
+    """The command's own --json, the same as the one before it."""
+    return click.option("--json", "json_output", is_flag=True, help=_JSON_HELP)(command)
+
+
+def _wants_json(ctx: click.Context, json_output: bool) -> bool:
+    """Whether --json was given, before the command or after it."""
+    return json_output or bool(ctx.find_root().params.get("json_output"))
+
+
+def _emit(fields: dict[str, Any], *, err: bool = False) -> None:
+    """Print one JSON object, on one line."""
+    click.echo(json.dumps({"schema": SCHEMA, **fields}), err=err)
+
+
+# What to try for an error, in the JSON
+_HINTS: tuple[tuple[type[Exception], str], ...] = (
+    (
+        SelectorError,
+        "Check the selector. If the element is drawn after the page loads, "
+        "wait for it with --wait-for.",
+    ),
+    (
+        PageLoadTimeout,
+        "Raise --timeout, or check that the page and the wait conditions can finish.",
+    ),
+    (NavigationError, "Check the URL, and that the browser can reach it."),
+    (
+        ChromeNotFoundError,
+        "Run 'nokap install-chrome', or set CHROME_PATH to a Chrome or "
+        "Chromium executable.",
+    ),
+    (
+        CaptureProblemError,
+        "The diagnostics say what went wrong. Without --strict, the capture "
+        "is written anyway.",
+    ),
+)
+
+
+def _error(error: BaseException, hint: str | None = None) -> dict[str, Any]:
+    """An error, as JSON: its type, message and a hint."""
+    if hint is None:
+        hint = next((h for kind, h in _HINTS if isinstance(error, kind)), None)
+    return {
+        # ConnectionError_ is named so as not to shadow the builtin
+        "type": type(error).__name__.rstrip("_"),
+        "message": str(error),
+        "hint": hint,
+    }
+
+
+def _failure(error: BaseException) -> dict[str, Any]:
+    """A failed capture, as JSON, with the problems noticed."""
+    diagnostics = error.diagnostics if isinstance(error, CaptureProblemError) else ()
+    return {
+        "status": "error",
+        "error": _error(error),
+        "diagnostics": [d.to_dict() for d in diagnostics],
+    }
 
 
 def _numbers(
@@ -70,6 +155,11 @@ def _numbers(
         return numbers[0] if len(numbers) == 1 else numbers
 
     return convert
+
+
+def _color_scheme(ctx: click.Context, param: click.Parameter, dark: Any) -> Any:
+    """`--dark` or `--light` as the `color_scheme` of the library."""
+    return None if dark is None else "dark" if dark else "light"
 
 
 def _capture_options(selector: str | None) -> Callable[[F], F]:
@@ -193,6 +283,33 @@ def _capture_options(selector: str | None) -> Callable[[F], F]:
         click.option(
             "--print-background", is_flag=True, help="Print CSS backgrounds in PDF."
         ),
+        click.option(
+            "--dark/--light",
+            "color_scheme",
+            default=None,
+            callback=_color_scheme,
+            help="Draw the page in its dark (or light) color scheme, the one its "
+            "prefers-color-scheme media queries pick.",
+        ),
+        click.option(
+            "--reduced-motion",
+            is_flag=True,
+            help="Tell the page the user prefers reduced motion.",
+        ),
+        click.option(
+            "--media",
+            type=click.Choice(get_args(Media)),
+            default=None,
+            help="CSS media type to draw with (default: screen for images, print "
+            "for PDF).",
+        ),
+        click.option(
+            "--background",
+            default=None,
+            metavar="COLOR",
+            help="CSS color to draw where the page has no background, instead of "
+            "white, or 'transparent' (PNG or WebP).",
+        ),
     ]
 
     def decorate(command: F) -> F:
@@ -206,12 +323,14 @@ def _capture_options(selector: str | None) -> Callable[[F], F]:
 class _Warnings(logging.Handler):
     """
     Hold the `nokap` logger's warnings (the capture's diagnostics) until the
-    line in progress is done, then print them to stderr.
+    line in progress is done, then print them to stderr. With `quiet`, drop
+    them instead, as the JSON has them.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, quiet: bool = False) -> None:
         super().__init__(logging.WARNING)
         self._pending: list[logging.LogRecord] = []
+        self._quiet = quiet
 
     def emit(self, record: logging.LogRecord) -> None:
         self._pending.append(record)
@@ -223,6 +342,8 @@ class _Warnings(logging.Handler):
             if isinstance(error, CaptureProblemError)
             else []
         )
+        if self._quiet:
+            self._pending.clear()
         for record in self._pending:
             if getattr(record, "diagnostic", None) not in listed:
                 click.echo(f"{indent}Warning: {record.getMessage()}", err=True)
@@ -230,10 +351,10 @@ class _Warnings(logging.Handler):
 
 
 @contextmanager
-def _warnings() -> Generator[_Warnings]:
+def _warnings(quiet: bool = False) -> Generator[_Warnings]:
     """Collect the warnings logged while the command runs."""
     logger = logging.getLogger("nokap")
-    handler = _Warnings()
+    handler = _Warnings(quiet)
     logger.addHandler(handler)
     try:
         yield handler
@@ -263,17 +384,87 @@ def _without_default_selector(
     return options
 
 
+_FORMATS = ("png", "jpeg", "jpg", "webp", "pdf")
+
+
+def _output_options(command: F) -> F:
+    """`--format` and `--json`, for the commands that make one capture."""
+    command = _json_option(command)
+    return click.option(
+        "--format",
+        "format_",
+        type=click.Choice(_FORMATS, case_sensitive=False),
+        default=None,
+        help="Output format, if not the extension of FILE (default: png, when "
+        "FILE is - or not given).",
+    )(command)
+
+
+def _capture_one(
+    file: str | None,
+    format_: str | None,
+    as_json: bool,
+    **options: Any,
+) -> None:
+    """
+    Make one capture and report it. A `file` of `-` writes the output to
+    stdout, and the messages go to stderr.
+    """
+    to_stdout = file == "-"
+    if to_stdout:
+        if sys.stdout.buffer.isatty():
+            raise click.UsageError(
+                "Not writing the output to a terminal. Redirect it to a file or "
+                "a pipe, or give FILE."
+            )
+        options |= {"file": None, "format": format_ or "png"}
+    else:
+        if file is None:
+            extension = {"jpeg": "jpg"}.get(format_ or "png", format_ or "png")
+            file = f"webshot.{extension}"
+        options |= {"file": file, "format": format_}
+    with _warnings(quiet=as_json) as warnings:
+        try:
+            result = nokap.capture(**options)
+        except (NokapError, ValueError, OSError) as e:
+            if as_json:
+                _emit(_failure(e), err=to_stdout)
+            else:
+                warnings.echo(error=e)
+                click.echo(f"Error: {e}", err=True)
+            sys.exit(1)
+        finally:
+            nokap.close()
+        if to_stdout:
+            stdout = sys.stdout.buffer
+            stdout.write(result.data)
+            stdout.flush()
+        if as_json:
+            _emit({"status": "success", **result.to_dict()}, err=to_stdout)
+        elif not to_stdout:
+            click.echo(result.path)
+
+
 @cli.command()
 @click.argument("url")
-@click.argument("file", default="webshot.png")
+@click.argument("file", required=False)
 @_capture_options(selector=None)
+@_output_options
 @click.pass_context
-def webshot(ctx: click.Context, url: str, file: str, **options: Any) -> None:
+def webshot(
+    ctx: click.Context,
+    url: str,
+    file: str | None,
+    format_: str | None,
+    json_output: bool,
+    **options: Any,
+) -> None:
     """Take a screenshot or PDF of a URL or local file.
 
     URL can be an http/https URL or a local file path. `FILE` is the output
-    path (default: `webshot.png`). The output format is determined by the file
-    extension: `.png`, `.jpg`, `.webp` for raster images; `.pdf` for PDF.
+    path (default: `webshot.png`), or `-` for stdout. The output format is
+    determined by the file extension: `.png`, `.jpg`, `.webp` for raster
+    images; `.pdf` for PDF. --format sets it for stdout.
 
     When a selector is provided, only the matching element is captured
     (cropped to its bounding box). For PDF output with a selector, the
@@ -291,32 +482,50 @@ def webshot(ctx: click.Context, url: str, file: str, **options: Any) -> None:
       nokap webshot https://example.com shot.png -d 2.0
       nokap webshot dashboard.html chart.png -s "#chart" --wait-for "#chart svg"
       nokap webshot https://example.com app.png --wait-until networkidle --strict
+      nokap webshot https://example.com dark.png --dark --reduced-motion
+      nokap webshot https://example.com - --format webp > page.webp
+      nokap webshot https://example.com --json
     """
     options = _without_default_selector(ctx, options)
-    with _warnings() as warnings:
-        try:
-            result = nokap.webshot(url, file, **options)
-            click.echo(result)
-        except (nokap.NokapError, ValueError) as e:
-            warnings.echo(error=e)
-            click.echo(f"Error: {e}", err=True)
-            sys.exit(1)
-        finally:
-            nokap.close()
+    _capture_one(file, format_, _wants_json(ctx, json_output), url=url, **options)
 
 
 @cli.command("from-html")
-@click.argument("html_file", type=click.Path(exists=True))
-@click.argument("file", default="webshot.png")
+@click.argument(
+    "html_file", type=click.Path(exists=True, dir_okay=False, allow_dash=True)
+)
+@click.argument("file", required=False)
+@click.option(
+    "--base-url",
+    default=None,
+    metavar="DIR|URL",
+    help="What relative paths in the HTML resolve against: a directory, or an "
+    "http, https or file URL (default: the directory of HTML_FILE, or the "
+    "current directory for stdin).",
+)
 @_capture_options(selector="html")
+@_output_options
 @click.pass_context
-def from_html(ctx: click.Context, html_file: str, file: str, **options: Any) -> None:
+def from_html(
+    ctx: click.Context,
+    html_file: str,
+    file: str | None,
+    base_url: str | None,
+    format_: str | None,
+    json_output: bool,
+    **options: Any,
+) -> None:
     """Render an HTML file to an image or PDF.
 
-    `HTML_FILE` is a path to an HTML file to render. `FILE` is the output path
-    (default: `webshot.png`). Unlike 'nokap webshot', this command defaults to
+    `HTML_FILE` is a path to an HTML file to render, or `-` to read the HTML
+    from stdin. `FILE` is the output path (default: `webshot.png`), or `-`
+    for stdout. Unlike 'nokap webshot', this command defaults to
     `selector="html"` so the entire document is captured regardless of
     viewport height.
+
+    Relative paths in the HTML (to images, stylesheets or scripts) resolve
+    against the file's directory, or the current directory for stdin.
+    --base-url picks another.
 
     This is the natural choice for HTML generated by packages like Great
     Tables, Plotly, or custom report builders. Combine with a selector
@@ -331,19 +540,24 @@ def from_html(ctx: click.Context, html_file: str, file: str, **options: Any) -> 
       nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
       nokap from-html slides.html slides.pdf --landscape --margins 0
       nokap from-html plot.html plot.png --wait-js "window.plotReady === true"
+      cat table.html | nokap from-html - table.png --base-url assets/
+      nokap from-html logo.html - --background transparent > logo.png
     """
     options = _without_default_selector(ctx, options)
-    html_content = Path(html_file).read_text(encoding="utf-8")
-    with _warnings() as warnings:
-        try:
-            result = nokap.from_html(html_content, file, **options)
-            click.echo(result)
-        except (nokap.NokapError, ValueError) as e:
-            warnings.echo(error=e)
-            click.echo(f"Error: {e}", err=True)
-            sys.exit(1)
-        finally:
-            nokap.close()
+    if html_file == "-":
+        html = sys.stdin.buffer.read().decode("utf-8")
+        base: str | Path = "."
+    else:
+        html = Path(html_file).read_text(encoding="utf-8")
+        base = Path(html_file).resolve().parent
+    _capture_one(
+        file,
+        format_,
+        _wants_json(ctx, json_output),
+        html=html,
+        base_url=base if base_url is None else base_url,
+        **options,
+    )
 
 
 @cli.command("install-chrome")
@@ -355,7 +569,11 @@ def from_html(ctx: click.Context, html_file: str, file: str, **options: Any) -> 
     help="Channel (stable, beta, dev, canary), milestone (e.g., 156), or version.",
 )
 @click.option("--force", is_flag=True, help="Reinstall even if already present.")
-def install_chrome(version_: str, force: bool) -> None:
+@_json_option
+@click.pass_context
+def install_chrome(
+    ctx: click.Context, version_: str, force: bool, json_output: bool
+) -> None:
     """Download chrome-headless-shell from Chrome for Testing.
 
     chrome-headless-shell is Chrome's standalone headless build. It starts
@@ -372,21 +590,58 @@ def install_chrome(version_: str, force: bool) -> None:
       nokap install-chrome --version 156
       nokap install-chrome --version beta --force
     """
-    click.echo(f"Installing chrome-headless-shell ({version_})...")
+    as_json = _wants_json(ctx, json_output)
+    # With --json, stdout has only the JSON
+    click.echo(f"Installing chrome-headless-shell ({version_})...", err=as_json)
     try:
         path = nokap.install_chrome(version_, force=force)
     except NokapError as e:
-        click.echo(f"Error: {e}", err=True)
+        if as_json:
+            _emit({"status": "error", "error": _error(e)})
+        else:
+            click.echo(f"Error: {e}", err=True)
         sys.exit(1)
-    click.echo(f"Installed: {path}")
-
     env_path = os.environ.get("CHROME_PATH")
-    if env_path and env_path != path:
+    overridden = bool(env_path) and env_path != path
+    if as_json:
+        _emit(
+            {
+                "status": "success",
+                "path": path,
+                "chrome_path": env_path or None,
+                "chrome_path_takes_precedence": overridden,
+            }
+        )
+        return
+    click.echo(f"Installed: {path}")
+    if overridden:
         click.echo(f"Note: CHROME_PATH is set ({env_path}) and takes precedence.")
 
 
+def _system() -> dict[str, str]:
+    """The versions and platform that `info` and `doctor` report."""
+    import platform
+    from importlib.metadata import version
+
+    return {
+        "nokap": version("nokap"),
+        "python": sys.version.split()[0],
+        "platform": current_platform(),
+        "platform_detail": platform.platform(),
+    }
+
+
+def _echo_system(system: dict[str, str]) -> None:
+    click.echo(f"nokap version: {system['nokap']}")
+    click.echo(f"Python: {system['python']}")
+    click.echo(f"Platform: {system['platform']} ({system['platform_detail']})")
+    click.echo("")
+
+
 @cli.command()
-def info() -> None:
+@_json_option
+@click.pass_context
+def info(ctx: click.Context, json_output: bool) -> None:
     """Display system info and whether a compatible browser is found.
 
     Shows the nokap version, Python version, platform, and whether a
@@ -397,46 +652,64 @@ def info() -> None:
     \b
     Examples:
       nokap info
+      nokap info --json
     """
-    import platform
     import subprocess
-    from importlib.metadata import version
 
-    click.echo(f"nokap version: {version('nokap')}")
-    click.echo(f"Python: {sys.version.split()[0]}")
-    click.echo(f"Platform: {current_platform()} ({platform.platform()})")
-    click.echo("")
+    as_json = _wants_json(ctx, json_output)
+    system = _system()
+    if not as_json:
+        _echo_system(system)
 
     try:
         chrome_path = find_chrome()
-        click.echo(f"Browser found: {chrome_path}")
-        click.echo(f"Browser type: {_browser_type(chrome_path)}")
-
-        # Try to get the version
-        try:
-            result = subprocess.run(
-                [chrome_path, "--version"],
-                capture_output=True,
-                text=True,
-                timeout=5,
+    except ChromeNotFoundError as e:
+        if as_json:
+            _emit(
+                {
+                    "status": "error",
+                    **system,
+                    "browser": None,
+                    "error": _error(e),
+                }
             )
-            version = result.stdout.strip()
-            if version:
-                click.echo(f"Browser version: {version}")
-        except (subprocess.TimeoutExpired, OSError):
-            pass
-
-    except ChromeNotFoundError:
-        click.echo("Browser found: No")
-        click.echo(
-            "Install Chrome or Chromium, run 'nokap install-chrome', or set the "
-            "CHROME_PATH environment variable."
-        )
+        else:
+            click.echo("Browser found: No")
+            click.echo(
+                "Install Chrome or Chromium, run 'nokap install-chrome', or set "
+                "the CHROME_PATH environment variable."
+            )
         sys.exit(1)
+
+    browser: dict[str, Any] = {
+        "path": chrome_path,
+        "type": _browser_type(chrome_path),
+        "version": None,
+    }
+    try:
+        result = subprocess.run(
+            [chrome_path, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        browser["version"] = result.stdout.strip() or None
+    except (subprocess.TimeoutExpired, OSError):
+        pass
+
+    if as_json:
+        _emit({"status": "success", **system, "browser": browser})
+        return
+    click.echo(f"Browser found: {browser['path']}")
+    click.echo(f"Browser type: {browser['type']}")
+    if browser["version"]:
+        click.echo(f"Browser version: {browser['version']}")
 
 
 @cli.command()
-def doctor() -> None:
+@_json_option
+@click.pass_context
+def doctor(ctx: click.Context, json_output: bool) -> None:
     """Run a full diagnostic: find Chrome, launch it, and test a capture.
 
     Goes beyond 'nokap info' by actually launching headless Chrome, creating
@@ -455,110 +728,129 @@ def doctor() -> None:
     \b
     Examples:
       nokap doctor              # Run full diagnostic
+      nokap doctor --json
       CHROME_PATH=/usr/bin/chromium nokap doctor
     """
-    import platform
-    import time
-    from importlib.metadata import version
+    from nokap._api import _get_renderer
 
-    click.echo("nokap doctor")
-    click.echo("=" * 40)
-    click.echo(f"nokap version: {version('nokap')}")
-    click.echo(f"Python: {sys.version.split()[0]}")
-    click.echo(f"Platform: {current_platform()} ({platform.platform()})")
-    click.echo("")
+    as_json = _wants_json(ctx, json_output)
+    system = _system()
+    steps: list[dict[str, Any]] = []
+    if not as_json:
+        click.echo("nokap doctor")
+        click.echo("=" * 40)
+        _echo_system(system)
+
+    def run(
+        number: int,
+        name: str,
+        title: str,
+        check: Callable[[], Any],
+        hint: Callable[[Exception], str | None] = lambda _: None,
+    ) -> Any:
+        """Run a step and time it; if it fails, say so and exit."""
+        if not as_json:
+            click.echo(f"{number}. {title}...", nl=False)
+        started = time.perf_counter()
+        try:
+            value = check()
+        except Exception as e:
+            nokap.close()
+            steps.append({"name": name, "status": "error"})
+            tip = hint(e)
+            if as_json:
+                failure = {"steps": steps, "error": _error(e, tip)}
+                _emit({"status": "error", **system, **failure})
+            else:
+                click.echo(" FAIL")
+                for line in (str(e), tip):
+                    if line:
+                        click.echo(f"   {line}")
+            sys.exit(1)
+        ms = (time.perf_counter() - started) * 1000
+        steps.append({"name": name, "status": "success", "ms": round(ms, 1)})
+        return value
+
+    def done(details: dict[str, Any], *lines: str) -> None:
+        """Add a step's facts, and print them after its timing."""
+        steps[-1].update(details)
+        if as_json:
+            return
+        ms = steps[-1]["ms"]
+        size = details.get("bytes")
+        extra = "" if size is None else f", {size / 1024:.1f} KB"
+        click.echo(f" OK ({ms:.0f}ms{extra})")
+        for line in lines:
+            click.echo(f"   {line}")
 
     # Step 1: Find Chrome
-    click.echo("1. Finding Chrome...", nl=False)
-    t0 = time.perf_counter()
-    try:
-        chrome_path = find_chrome()
-    except ChromeNotFoundError:
-        click.echo(" FAIL")
-        click.echo(
-            "   Chrome/Chromium not found. Install it, run 'nokap install-chrome', "
-            "or set CHROME_PATH."
-        )
-        sys.exit(1)
-    elapsed = (time.perf_counter() - t0) * 1000
-    click.echo(f" OK ({elapsed:.0f}ms)")
-    click.echo(f"   Path: {chrome_path}")
-    click.echo(f"   Type: {_browser_type(chrome_path)}")
-    extra_args = os.environ.get("NOKAP_CHROME_ARGS")
+    chrome_path = run(1, "find", "Finding Chrome", find_chrome)
+    extra_args = os.environ.get("NOKAP_CHROME_ARGS") or None
+    lines = [f"Path: {chrome_path}", f"Type: {_browser_type(chrome_path)}"]
     if extra_args:
-        click.echo(f"   NOKAP_CHROME_ARGS: {extra_args}")
+        lines.append(f"NOKAP_CHROME_ARGS: {extra_args}")
+    done(
+        {
+            "path": chrome_path,
+            "type": _browser_type(chrome_path),
+            "chrome_args": extra_args,
+        },
+        *lines,
+    )
 
     # Step 2: Launch Chrome
-    click.echo("2. Launching headless Chrome...", nl=False)
-    t0 = time.perf_counter()
-    try:
-        _ = nokap.webshot.__module__  # Force module load
-        from nokap._api import _get_renderer
+    def try_headless_shell(error: Exception) -> str | None:
+        if is_headless_shell(chrome_path) or "install-chrome" in str(error):
+            return None
+        return (
+            "If full Chrome can't start here, try chrome-headless-shell: run "
+            "'nokap install-chrome'."
+        )
 
-        browser = _get_renderer().browser
-    except Exception as e:
-        click.echo(" FAIL")
-        click.echo(f"   {e}")
-        if not is_headless_shell(chrome_path) and "install-chrome" not in str(e):
-            click.echo(
-                "   If full Chrome can't start here, try chrome-headless-shell: "
-                "run 'nokap install-chrome'."
-            )
-        sys.exit(1)
-    elapsed = (time.perf_counter() - t0) * 1000
-    click.echo(f" OK ({elapsed:.0f}ms)")
-    if browser.transport == "pipe":
-        click.echo("   Transport: pipe")
-    else:
-        click.echo(f"   WebSocket: {browser.ws_url}")
+    browser = run(
+        2,
+        "launch",
+        "Launching headless Chrome",
+        lambda: _get_renderer().browser,
+        try_headless_shell,
+    )
+    websocket = None if browser.transport == "pipe" else browser.ws_url
+    done(
+        {"transport": browser.transport, "websocket": websocket},
+        "Transport: pipe" if websocket is None else f"WebSocket: {websocket}",
+    )
 
     # Step 3: Test a capture
-    import tempfile
-
-    click.echo("3. Test capture (HTML → PNG)...", nl=False)
-    t0 = time.perf_counter()
-    try:
-        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
-            out_path = Path(f.name)
-        nokap.from_html(
-            "<html><body><h1>nokap doctor test</h1></body></html>",
-            out_path,
+    png = run(
+        3,
+        "png",
+        "Test capture (HTML → PNG)",
+        lambda: nokap.capture(
+            html="<html><body><h1>nokap doctor test</h1></body></html>",
+            selector="html",
             delay=0,
-        )
-        size = out_path.stat().st_size
-        out_path.unlink()
-    except Exception as e:
-        click.echo(" FAIL")
-        click.echo(f"   {e}")
-        sys.exit(1)
-    finally:
-        nokap.close()
-    elapsed = (time.perf_counter() - t0) * 1000
-    click.echo(f" OK ({elapsed:.0f}ms, {size / 1024:.1f} KB)")
+        ),
+    )
+    done({"bytes": len(png.data)})
 
     # Step 4: Test element-bounded PDF
-    click.echo("4. Test capture (HTML → element PDF)...", nl=False)
-    t0 = time.perf_counter()
-    try:
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
-            out_path = Path(f.name)
-        nokap.from_html(
-            "<html><body><table><tr><td>A</td><td>B</td></tr></table></body></html>",
-            out_path,
+    pdf = run(
+        4,
+        "pdf",
+        "Test capture (HTML → element PDF)",
+        lambda: nokap.capture(
+            html="<html><body><table><tr><td>A</td><td>B</td></tr></table></body></html>",
+            format="pdf",
             selector="table",
             delay=0,
-        )
-        size = out_path.stat().st_size
-        out_path.unlink()
-    except Exception as e:
-        click.echo(" FAIL")
-        click.echo(f"   {e}")
-        sys.exit(1)
-    finally:
-        nokap.close()
-    elapsed = (time.perf_counter() - t0) * 1000
-    click.echo(f" OK ({elapsed:.0f}ms, {size / 1024:.1f} KB)")
+        ),
+    )
+    done({"bytes": len(pdf.data)})
+    nokap.close()
 
+    if as_json:
+        _emit({"status": "success", **system, "steps": steps})
+        return
     click.echo("")
     click.echo("All checks passed.")
 
@@ -569,7 +861,7 @@ _JOB_OPTIONS = frozenset(inspect.signature(nokap.webshot).parameters) - {
     "file",
     "renderer",
 }
-_HTML_JOB_OPTIONS = _JOB_OPTIONS | {"encoding"}
+_HTML_JOB_OPTIONS = _JOB_OPTIONS | {"encoding", "base_url"}
 
 
 @cli.command()
@@ -582,21 +874,32 @@ _HTML_JOB_OPTIONS = _JOB_OPTIONS | {"encoding"}
     help="Directory to write output files.",
 )
 @_capture_options(selector=None)
+@_json_option
 @click.pass_context
-def batch(ctx: click.Context, manifest: str, output_dir: str, **options: Any) -> None:
+def batch(
+    ctx: click.Context,
+    manifest: str,
+    output_dir: str,
+    json_output: bool,
+    **options: Any,
+) -> None:
     """Capture multiple URLs/files from a JSON manifest.
 
     `MANIFEST` is a path to a JSON file containing an array of capture jobs.
     Each job object requires a 'file' key (output filename) and either a
     'url' or 'html' key (source). All other keys are `webshot()` keywords
-    ('encoding' too, for HTML jobs) and override the command-line options,
-    which apply to every job. A job with an unknown key fails and lists the
-    valid ones. Give 'cliprect' as a list of four numbers, and 'margins' or
-    'expand' as one number or a list of four.
+    ('encoding' and 'base_url' too, for HTML jobs) and override the
+    command-line options, which apply to every job. A job with an unknown
+    key fails and lists the valid ones. Give 'cliprect' as a list of four
+    numbers, and 'margins' or 'expand' as one number or a list of four.
+    Relative paths in an HTML job resolve against the current directory,
+    unless it has a 'base_url'.
 
     Chrome is launched once and reused across all jobs, making batch
     processing significantly faster than individual 'nokap webshot' calls.
     Jobs that fail are reported individually without stopping the batch.
+    With --json, each job prints a line of JSON, with its number as "job",
+    and a last line has the "summary".
 
     \b
     Example manifest (captures.json):
@@ -615,36 +918,65 @@ def batch(ctx: click.Context, manifest: str, output_dir: str, **options: Any) ->
       nokap batch tables.json -o images/ -s "table" -z 2 -e 5
       nokap batch pages.json -o out/ -d 0
       nokap batch docs.json -o pdfs/ --page-size a4 --margins 0.75
+      nokap batch pages.json -o out/ --json
     """
-    import json
-
+    as_json = _wants_json(ctx, json_output)
     defaults = _given(ctx, options)
     manifest_path = Path(manifest)
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    def bad_manifest(message: str, prose: str | None = None) -> NoReturn:
+        if as_json:
+            error = {"type": "InvalidManifest", "message": message, "hint": None}
+            _emit({"status": "error", "error": error})
+        else:
+            click.echo(prose or f"Error: {message}", err=True)
+        sys.exit(1)
+
     try:
         raw = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError) as e:
-        click.echo(f"Error reading manifest: {e}", err=True)
-        sys.exit(1)
+        bad_manifest(f"Can't read the manifest: {e}", f"Error reading manifest: {e}")
 
     if not isinstance(raw, list):
-        click.echo("Error: Manifest must be a JSON array of objects.", err=True)
-        sys.exit(1)
+        bad_manifest("Manifest must be a JSON array of objects.")
 
-    jobs = cast(list[dict[str, object]], raw)
+    jobs = cast(list[object], raw)
     total = len(jobs)
     failed = 0
 
-    with _warnings() as warnings:
-        for i, job in enumerate(jobs, 1):
+    def skip(
+        i: int, file: object, reason: str, message: str, hint: str | None = None
+    ) -> None:
+        """Report a job that can't run: `reason` in prose, `message` in JSON."""
+        if as_json:
+            error = {"type": "InvalidJob", "message": message, "hint": hint}
+            file = file if isinstance(file, str) else None
+            _emit(
+                {
+                    "job": i,
+                    "status": "error",
+                    "file": file,
+                    "error": error,
+                    "diagnostics": [],
+                }
+            )
+        else:
+            click.echo(f"  [{i}/{total}] Skipping entry {reason}", err=True)
+
+    with _warnings(quiet=as_json) as warnings:
+        for i, entry in enumerate(jobs, 1):
+            if not isinstance(entry, dict):
+                skip(i, None, "that isn't an object", "The job isn't an object.")
+                failed += 1
+                continue
+            job = cast(dict[str, object], entry)
+
             # Determine output file
             file_name = job.get("file")
             if not file_name or not isinstance(file_name, str):
-                click.echo(
-                    f"  [{i}/{total}] Skipping entry without 'file' key", err=True
-                )
+                skip(i, None, "without 'file' key", "The job has no 'file' key.")
                 failed += 1
                 continue
 
@@ -655,9 +987,11 @@ def batch(ctx: click.Context, manifest: str, output_dir: str, **options: Any) ->
             html = job.get("html")
 
             if not url and not html:
-                click.echo(
-                    f"  [{i}/{total}] Skipping entry without 'url' or 'html' key",
-                    err=True,
+                skip(
+                    i,
+                    str(out_file),
+                    "without 'url' or 'html' key",
+                    "The job has no 'url' or 'html' key.",
                 )
                 failed += 1
                 continue
@@ -668,11 +1002,13 @@ def batch(ctx: click.Context, manifest: str, output_dir: str, **options: Any) ->
             valid = _HTML_JOB_OPTIONS if html else _JOB_OPTIONS
             unknown = sorted(set(job_options) - valid)
             if unknown:
-                click.echo(
-                    f"  [{i}/{total}] Skipping entry with unknown keys: "
-                    f"{', '.join(unknown)}. Valid keys: url, html, file, "
-                    f"{', '.join(sorted(valid))}",
-                    err=True,
+                valid_keys = f"Valid keys: url, html, file, {', '.join(sorted(valid))}"
+                skip(
+                    i,
+                    str(out_file),
+                    f"with unknown keys: {', '.join(unknown)}. {valid_keys}",
+                    f"The job has unknown keys: {', '.join(unknown)}.",
+                    valid_keys,
                 )
                 failed += 1
                 continue
@@ -683,28 +1019,44 @@ def batch(ctx: click.Context, manifest: str, output_dir: str, **options: Any) ->
                 kwargs[key] = tuple(value) if isinstance(value, list) else value  # type: ignore[arg-type]
             if "cliprect" in job_options and "selector" not in job_options:
                 kwargs.pop("selector", None)
+            if html and "selector" not in kwargs:
+                # As for from_html(), the whole page, unless a region is given
+                kwargs["selector"] = None if kwargs.get("cliprect") else "html"
+            source = {"html": str(html)} if html else {"url": str(url)}
 
-            label = url or "(html string)"
-            click.echo(f"  [{i}/{total}] {label} → {out_file} ...", nl=False)
+            if not as_json:
+                label = url or "(html string)"
+                click.echo(f"  [{i}/{total}] {label} → {out_file} ...", nl=False)
 
             try:
-                if html:
-                    nokap.from_html(str(html), str(out_file), **kwargs)
-                else:
-                    nokap.webshot(str(url), str(out_file), **kwargs)
-                click.echo(" OK")
-                warnings.echo(indent="       ")
+                result = nokap.capture(**source, file=str(out_file), **kwargs)
             except Exception as e:
+                failed += 1
+                if as_json:
+                    warnings.echo()
+                    _emit({"job": i, "file": str(out_file), **_failure(e)})
+                    continue
                 click.echo(" FAIL")
                 click.echo(textwrap.indent(str(e), "       "), err=True)
                 warnings.echo(indent="       ", error=e)
-                failed += 1
+                continue
+            if as_json:
+                warnings.echo()
+                _emit({"job": i, "status": "success", **result.to_dict()})
+            else:
+                click.echo(" OK")
+                warnings.echo(indent="       ")
 
     nokap.close()
 
-    click.echo("")
-    if failed:
+    if as_json:
+        summary = {"total": total, "succeeded": total - failed, "failed": failed}
+        _emit({"status": "error" if failed else "success", "summary": summary})
+    elif failed:
+        click.echo("")
         click.echo(f"Done: {total - failed}/{total} succeeded, {failed} failed.")
-        sys.exit(1)
     else:
+        click.echo("")
         click.echo(f"Done: {total}/{total} succeeded.")
+    if failed:
+        sys.exit(1)
