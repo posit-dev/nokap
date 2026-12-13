@@ -122,17 +122,17 @@ class TestWaitFor:
     def test_timeout_names_the_selector(self) -> None:
         start = time.monotonic()
         with pytest.raises(nokap.PageLoadTimeout) as caught:
-            nokap.capture(html=late_box(), wait_for="#nope", timeout=1)
+            nokap.capture(html=late_box(), wait_for="#nope", timeout=2)
         assert time.monotonic() - start < 5
         assert caught.value.condition == (
             "wait_for='#nope' to match a visible element (nothing matches it)"
         )
-        assert "Timed out after 1s waiting for wait_for='#nope'" in str(caught.value)
+        assert "Timed out after 2s waiting for wait_for='#nope'" in str(caught.value)
 
     def test_a_hidden_match_isnt_enough(self) -> None:
         html = '<div class="x" style="display:none">a</div>'
         with pytest.raises(nokap.PageLoadTimeout, match="1 element, which isn't"):
-            nokap.capture(html=html, wait_for=".x", timeout=1)
+            nokap.capture(html=html, wait_for=".x", timeout=2)
 
     def test_invalid_selector(self) -> None:
         with pytest.raises(ValueError, match="isn't a valid CSS selector"):
@@ -165,7 +165,7 @@ class TestWaitJs:
 
     def test_timeout_reports_the_last_error(self) -> None:
         with pytest.raises(nokap.PageLoadTimeout) as caught:
-            nokap.capture(html="<p>x</p>", wait_js="window.a.b", timeout=1)
+            nokap.capture(html="<p>x</p>", wait_js="window.a.b", timeout=2)
         assert caught.value.condition.startswith(
             "wait_js='window.a.b' to be truthy (it last threw TypeError:"
         )
@@ -173,7 +173,7 @@ class TestWaitJs:
     def test_timeout_with_a_pending_promise(self) -> None:
         start = time.monotonic()
         with pytest.raises(nokap.PageLoadTimeout, match="promise hadn't settled"):
-            nokap.capture(html="<p>x</p>", wait_js="new Promise(() => {})", timeout=1)
+            nokap.capture(html="<p>x</p>", wait_js="new Promise(() => {})", timeout=2)
         assert time.monotonic() - start < 5
 
     def test_invalid_expression(self) -> None:
