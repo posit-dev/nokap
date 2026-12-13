@@ -39,11 +39,13 @@ requires-python = ">=3.10"
 
 [project.scripts]
 nokap = "nokap._cli:cli"
+nokap-mcp = "nokap.mcp:main"
 
 [project.optional-dependencies]
 extra = ["Pillow>=10.2.0"]
-# nokap.mcp uses the low-level Server decorator API, which mcp 2.0 removed
-mcp = ["mcp>=1.0,<2"]
+# nokap.mcp uses the low-level Server decorator API, which mcp 2.0 removed,
+# and its lifespan, which mcp 1.3 added
+mcp = ["mcp>=1.3,<2"]
 dev = [
     "Pillow>=10.2.0",
     "pytest>=7.0",
@@ -51,7 +53,7 @@ dev = [
     "pytest-timeout>=2.0",
     "pyright>=1.1",
     "ruff>=0.4",
-    "mcp>=1.0,<2",
+    "mcp>=1.3,<2",
 ]
 
 [project.urls]

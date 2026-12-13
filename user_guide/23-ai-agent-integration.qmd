@@ -20,7 +20,7 @@ Install nokap with the MCP extra:
 pip install nokap[mcp]
 ```
 
-The extra installs `mcp` 1.x. The server doesn't support `mcp` 2.0 yet.
+The extra installs `mcp` 1.3 or later 1.x. The server doesn't support `mcp` 2.0 yet. It also installs a `nokap-mcp` command that runs the server, which is what an MCP client starts.
 
 ### Available Tools
 
@@ -41,8 +41,7 @@ Add to your MCP configuration (`claude_desktop_config.json` or project `.mcp.jso
 {
   "mcpServers": {
     "nokap": {
-      "command": "python",
-      "args": ["-m", "mcp.run", "nokap.mcp:server"]
+      "command": "nokap-mcp"
     }
   }
 }
@@ -56,12 +55,19 @@ Add to `.vscode/mcp.json` in your project:
 {
   "servers": {
     "nokap": {
-      "command": "python",
-      "args": ["-m", "mcp.run", "nokap.mcp:server"]
+      "command": "nokap-mcp"
     }
   }
 }
 ```
+
+If nokap is installed in a virtual environment that isn't on the client's `PATH`, give the full path to `nokap-mcp` in that environment, or run the module with the environment's Python: `"command": "/path/to/.venv/bin/python", "args": ["-m", "nokap.mcp"]`.
+
+### How the Server Captures
+
+The server starts Chrome at its first capture and keeps it running, so later captures skip the launch. Each capture gets a fresh browser context, so no page sees the cookies, storage or cache of an earlier one. If Chrome exits or the connection to it is lost, the next capture starts a new one. Chrome is closed when the server stops.
+
+Captures run in worker threads, so the server still answers the client while a slow page loads.
 
 ### Tool Reference
 
@@ -83,6 +89,7 @@ screenshot_url(
   wait_until: str,       # "load" (default), "domcontentloaded" or "networkidle"
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
+  max_size: int,         # Longest edge of the returned image (default: 1568; 0 for no limit)
 )
 ```
 
@@ -104,6 +111,7 @@ screenshot_html(
   wait_until: str,       # "load" (default), "domcontentloaded" or "networkidle"
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
+  max_size: int,         # Longest edge of the returned image (default: 1568; 0 for no limit)
 )
 ```
 
@@ -127,10 +135,26 @@ generate_pdf(
   wait_until: str,       # "load" (default), "domcontentloaded" or "networkidle"
   wait_js: str,          # Wait until this JavaScript expression is truthy
   timeout: float,        # Seconds for loading plus the waits (default: 30)
+  max_size: int,         # Longest edge of the preview image (default: 1568; 0 for no limit)
 )
 ```
 
-Each capture tool returns JSON with `"status": "success"`, the absolute `"file"` path and a `"diagnostics"` list: the problems nokap noticed while capturing, such as JavaScript errors, failed requests or a blank image (see [Diagnostics](21-error-handling.qmd#diagnostics)). Each one has `kind`, `severity`, `message`, `hint`, `url` and `line`. An empty list means nothing looked wrong. When a capture fails, the result is `"status": "error"` with the message in `"error"`.
+Each capture tool saves the full capture to `file` and returns it for the agent to look at:
+
+- `screenshot_url` and `screenshot_html` return a JSON summary and the image itself.
+- `generate_pdf` returns the JSON summary, the PDF as an embedded `application/pdf` resource, and a PNG preview that Chrome draws with the page's print styles. For a full-page PDF, the preview shows the first page's printable area. For an element-bounded PDF, it shows the element.
+
+If the image is bigger than `max_size` on either edge, the agent gets a copy that Chrome draws smaller, so the text stays sharp. The file keeps the full size. The default of 1568 pixels suits most vision models. If a PNG would be over 1 MB, the agent gets a WebP instead.
+
+The JSON has `"status": "success"` and these keys:
+
+- `path`, `format`, `width` and `height` describe the saved file.
+- `image` gives the `format`, `width` and `height` of the image returned with it.
+- `note`, when present, says how the returned image differs from the file.
+- `timing` gives the seconds each step took.
+- `diagnostics` lists the problems nokap noticed while capturing, such as JavaScript errors, failed requests or a blank image (see [Diagnostics](21-error-handling.qmd#diagnostics)). Each one has `kind`, `severity`, `message`, `hint`, `url` and `line`. An empty list means nothing looked wrong.
+
+When a capture fails, the result is only the JSON, with `"status": "error"` and the message in `"error"`.
 
 For a page that draws its content after it loads, an agent should pass `wait_for` (or `wait_js`) rather than a longer `delay`: the capture happens as soon as the content is there, and a timeout says what never appeared.
 
@@ -221,6 +245,14 @@ summary = shot.to_dict()     # format, mime_type, width, height, bytes, url, pat
 ```
 
 Most LLM APIs accept the `data:` URL (or `shot.base64()` with `shot.mime_type`) as an image input. `to_dict()` is JSON-ready, so it can go straight back to the model as a tool result; pass `data=True` to include the base64 data as well. Its `diagnostics` tell the model about problems it can't see in the image, such as a script that threw before drawing a chart. Pass `strict=True` to get a `CaptureProblemError` instead of an image that's probably wrong.
+
+Vision models scale down a big image before they look at it, which blurs small text. Pass `max_size=1568` (or `max_pixels`) and Chrome draws the page at that size instead, so the text stays sharp:
+
+```{python}
+#| eval: false
+shot = nokap.capture("https://example.com", vwidth=1600, zoom=2, max_size=1568)
+shot.width, shot.height  # (1568, ...) rather than (3200, ...)
+```
 
 ## Agent Skills
 

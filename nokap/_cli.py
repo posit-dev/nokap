@@ -114,6 +114,20 @@ def _capture_options(selector: str | None) -> Callable[[F], F]:
             "--zoom", "-z", default=1.0, type=float, help="Zoom/scale factor."
         ),
         click.option(
+            "--max-size",
+            type=click.IntRange(min=1),
+            default=None,
+            metavar="PX",
+            help="Largest width or height of the image; a bigger one is drawn smaller.",
+        ),
+        click.option(
+            "--max-pixels",
+            type=click.IntRange(min=1),
+            default=None,
+            metavar="PX",
+            help="Largest area of the image (width times height).",
+        ),
+        click.option(
             "--delay",
             "-d",
             default=0.2,

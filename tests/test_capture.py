@@ -1,4 +1,5 @@
 import base64
+import inspect
 import io
 import json
 import os
@@ -164,6 +165,19 @@ class TestArguments:
         with pytest.raises(ValueError, match="'timeout' must be a positive"):
             nokap.capture(html="<p>x</p>", timeout=timeout)
 
+    @pytest.mark.parametrize("option", ["max_size", "max_pixels"])
+    @pytest.mark.parametrize("limit", [0, -1])
+    def test_size_limits_are_positive(self, option: str, limit: int) -> None:
+        with pytest.raises(ValueError, match=f"'{option}' must be a positive"):
+            nokap.capture(html="<p>x</p>", **{option: limit})
+
+    def test_capture_takes_the_same_options_as_the_mcp_capture(self) -> None:
+        from nokap._api import _capture
+
+        options = dict(inspect.signature(_capture).parameters)
+        del options["inline"]
+        assert options == dict(inspect.signature(nokap.capture).parameters)
+
     def test_from_html_rejects_capture_only_options(self) -> None:
         with pytest.raises(TypeError, match="format"):
             nokap.from_html("<p>x</p>", format="png")
@@ -250,3 +264,110 @@ class TestCaptureIntegration:
         assert nokap.from_html(self.HTML, out, quality=50) == out.resolve()
         with Image.open(out) as image:
             assert image.format == "JPEG"
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not HAS_CHROME, reason="Chrome not installed")
+class TestMaxSize:
+    WIDE = (
+        '<body style="margin:0"><div id="wide" style="width:3000px;height:1000px;'
+        'background:linear-gradient(90deg,#f00,#00f)"></div></body>'
+    )
+
+    @pytest.fixture(autouse=True)
+    def cleanup(self):
+        yield
+        nokap.close()
+
+    def shot(self, **options: object) -> tuple[int, int]:
+        cap = nokap.capture(html=self.WIDE, delay=0, **options)  # type: ignore[arg-type]
+        assert measure(cap.data, cap.format) == (cap.width, cap.height)
+        return cap.width, cap.height
+
+    @pytest.mark.parametrize("zoom", [1, 2])
+    def test_long_edge_is_capped(self, zoom: int) -> None:
+        assert self.shot(selector="#wide", zoom=zoom, max_size=1568) == (1568, 523)
+
+    def test_area_is_capped(self) -> None:
+        width, height = self.shot(selector="#wide", max_pixels=1_000_000)
+        assert width * height <= 1_000_000
+        assert width * height > 990_000
+        assert width / height == pytest.approx(3, abs=0.01)
+
+    def test_whole_page_is_capped(self) -> None:
+        assert self.shot(selector=None, max_size=800) == (800, 267)
+
+    def test_smaller_image_is_unchanged(self) -> None:
+        assert self.shot(selector="#wide", max_size=5000) == (3000, 1000)
+        assert self.shot(selector=None) == (3000, 1000)
+
+    def test_pdf_ignores_the_limits(self) -> None:
+        cap = nokap.capture(html=self.WIDE, format="pdf", max_size=10, delay=0)
+        assert (cap.width, cap.height) == pytest.approx((612, 792), abs=1)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not HAS_CHROME, reason="Chrome not installed")
+class TestInlineImage:
+    """The smaller image the MCP server shows the model, beside the capture."""
+
+    @pytest.fixture(autouse=True)
+    def cleanup(self):
+        yield
+        nokap.close()
+
+    def test_scaled_copy_beside_the_full_capture(self) -> None:
+        from nokap._api import _capture
+
+        cap, image = _capture(
+            html=TestMaxSize.WIDE, selector="#wide", zoom=2, inline=1568, delay=0
+        )
+        assert (cap.width, cap.height) == (6000, 2000)
+        assert image is not None
+        assert (image.format, image.width, image.height) == ("png", 1568, 523)
+        assert measure(image.data, "png") == (1568, 523)
+        assert "inline" in cap.timing
+
+    def test_small_capture_is_shown_as_is(self) -> None:
+        from nokap._api import _capture
+
+        cap, image = _capture(
+            html=TestMaxSize.WIDE, selector="#wide", inline=0, delay=0
+        )
+        assert image is not None and image.data == cap.data
+
+    def test_big_png_is_shown_as_webp(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from nokap._api import _capture
+
+        monkeypatch.setattr("nokap._screenshot.INLINE_PNG_LIMIT", 100)
+        cap, image = _capture(
+            html=TestMaxSize.WIDE, selector="#wide", inline=0, delay=0
+        )
+        assert cap.format == "png"
+        assert image is not None and image.format == "webp"
+        assert (image.width, image.height) == (3000, 1000)
+
+    @pytest.mark.parametrize(
+        ("options", "size"),
+        [
+            # The printable area, less the half-inch margins, at 96 px an inch
+            ({}, (720, 960)),
+            ({"page_size": "a4", "landscape": True}, (1027, 698)),
+            ({"selector": "#wide"}, (1568, 523)),
+        ],
+    )
+    def test_pdf_preview(
+        self, options: dict[str, object], size: tuple[int, int]
+    ) -> None:
+        from nokap._api import _capture
+
+        cap, image = _capture(
+            html=TestMaxSize.WIDE,
+            format="pdf",
+            inline=1568,
+            delay=0,
+            **options,  # type: ignore[arg-type]
+        )
+        assert cap.data.startswith(b"%PDF")
+        assert image is not None and image.format == "png"
+        assert measure(image.data, "png") == size

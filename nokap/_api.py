@@ -27,11 +27,11 @@ from ._errors import (
     ConnectionError_,
     PageLoadTimeout,
 )
-from ._pdf import capture_element_pdf, capture_pdf
+from ._pdf import capture_element_pdf, capture_pdf, pdf_preview
 from ._pipe import SyncPipeCDP
-from ._screenshot import capture_screenshot, check_blank
+from ._screenshot import check_blank, inline_image, screenshot_clip, shoot
 from ._session import Session
-from ._types import CaptureFormat, PaperSize, WaitUntil
+from ._types import CaptureFormat, ImageFormat, PaperSize, WaitUntil
 from ._utils import file_url, is_url
 from ._wait import check_wait_options, settle, wait_for_conditions
 
@@ -81,6 +81,10 @@ class Renderer:
         self._resources = ExitStack()
         self._closed = False
         self._browser: Chrome | None = None
+        # Give each capture a temporary browser context, so none sees another's
+        # cookies or storage: always for a borrowed browser, and for the MCP
+        # server's renderer
+        self._isolated = cdp_url is not None
         self._cdp: SyncCDP | SyncPipeCDP
         try:
             if cdp_url is not None:
@@ -274,6 +278,8 @@ def capture(
     timeout: float = 30,
     delay: float = 0.2,
     zoom: float = 1,
+    max_size: int | None = None,
+    max_pixels: int | None = None,
     quality: int | None = None,
     useragent: str | None = None,
     # PDF-specific options
@@ -344,10 +350,80 @@ def capture(
     cap.data_url()  # "data:image/png;base64,..."
     ```
     """
+    return _capture(
+        url,
+        html=html,
+        file=file,
+        format=format,
+        renderer=renderer,
+        strict=strict,
+        vwidth=vwidth,
+        vheight=vheight,
+        selector=selector,
+        cliprect=cliprect,
+        expand=expand,
+        wait_for=wait_for,
+        wait_until=wait_until,
+        wait_js=wait_js,
+        timeout=timeout,
+        delay=delay,
+        zoom=zoom,
+        max_size=max_size,
+        max_pixels=max_pixels,
+        quality=quality,
+        useragent=useragent,
+        page_size=page_size,
+        margins=margins,
+        landscape=landscape,
+        print_background=print_background,
+        encoding=encoding,
+    )[0]
+
+
+def _capture(
+    url: str | Path | None = None,
+    *,
+    html: str | None = None,
+    file: str | Path | None = None,
+    format: str | None = None,
+    renderer: Renderer | None = None,
+    strict: bool = False,
+    vwidth: int = 992,
+    vheight: int = 744,
+    selector: str | list[str] | None = None,
+    cliprect: tuple[float, float, float, float] | None = None,
+    expand: int | tuple[int, int, int, int] = 0,
+    wait_for: str | None = None,
+    wait_until: WaitUntil = "load",
+    wait_js: str | None = None,
+    timeout: float = 30,
+    delay: float = 0.2,
+    zoom: float = 1,
+    max_size: int | None = None,
+    max_pixels: int | None = None,
+    quality: int | None = None,
+    useragent: str | None = None,
+    page_size: PaperSize = "letter",
+    margins: float | tuple[float, float, float, float] = 0.5,
+    landscape: bool = False,
+    print_background: bool = False,
+    encoding: str = "utf-8",
+    inline: int | None = None,
+) -> tuple[Capture, Capture | None]:
+    """
+    `capture()`, and with `inline`, an image of the output to show a model.
+
+    The image is a screenshot from the same tab, no bigger than `inline` pixels
+    on its long edge (0 for no limit), and a WebP if it would be a big PNG. For
+    a PDF, it's a preview of the first page.
+    """
     if (url is None) == (html is None):
         raise ValueError("Give exactly one of 'url' and 'html'.")
     if quality is not None and not 0 <= quality <= 100:
         raise ValueError(f"'quality' must be from 0 to 100, not {quality}.")
+    for name, limit in (("max_size", max_size), ("max_pixels", max_pixels)):
+        if limit is not None and not limit > 0:
+            raise ValueError(f"'{name}' must be a positive number, not {limit}.")
     if wait_until not in _WAIT_UNTIL:
         raise ValueError(
             f"'wait_until' must be 'load', 'domcontentloaded' or 'networkidle', "
@@ -371,24 +447,27 @@ def capture(
         "timeout": timeout,
         "delay": delay,
         "zoom": zoom,
+        "max_size": max_size,
+        "max_pixels": max_pixels,
         "quality": quality,
         "useragent": useragent,
         "page_size": page_size,
         "margins": margins,
         "landscape": landscape,
         "print_background": print_background,
+        "inline": inline,
     }
     remote = renderer is not None and renderer._remote
     if html is not None:
         page_url = None
         if remote:
             # A browser elsewhere can't open a local file, so nokap serves it
-            data, timing, diagnostics = _render(
+            data, timing, diagnostics, image = _render(
                 REMOTE_HTML_URL, None, fmt, document=html, **options
             )
         else:
             with _html_file(html, encoding) as source:
-                data, timing, diagnostics = _render(
+                data, timing, diagnostics, image = _render(
                     file_url(source), None, fmt, **options
                 )
     else:
@@ -402,7 +481,7 @@ def capture(
             page_url = file_url(url)
         else:
             page_url = str(url)
-        data, timing, diagnostics = _render(page_url, page_url, fmt, **options)
+        data, timing, diagnostics, image = _render(page_url, page_url, fmt, **options)
 
     width, height = measure(data, fmt)
     result = Capture(
@@ -420,7 +499,13 @@ def capture(
         raise CaptureProblemError(diagnostics, result)
     if out_file is not None:
         result = replace(result, path=result.save(out_file))
-    return result
+    if image is None:
+        return result, None
+    image_data, image_format = image
+    image_width, image_height = measure(image_data, image_format)
+    return result, Capture(
+        data=image_data, format=image_format, width=image_width, height=image_height
+    )
 
 
 @contextmanager
@@ -464,17 +549,25 @@ def _render(
     timeout: float,
     delay: float,
     zoom: float,
+    max_size: int | None,
+    max_pixels: int | None,
     quality: int | None,
     useragent: str | None,
     page_size: PaperSize,
     margins: float | tuple[float, float, float, float],
     landscape: bool,
     print_background: bool,
+    inline: int | None,
     document: str | None = None,
-) -> tuple[bytes, dict[str, float], tuple[Diagnostic, ...]]:
+) -> tuple[
+    bytes,
+    dict[str, float],
+    tuple[Diagnostic, ...],
+    tuple[bytes, ImageFormat] | None,
+]:
     """
-    Load `url` in a new tab and capture it; return the output, the timings and
-    the problems noticed.
+    Load `url` in a new tab and capture it; return the output, the timings,
+    the problems noticed, and the image for a model that `inline` asks for.
 
     `page_url` is what to call the page in messages: `url`, or None when it's
     the HTML of an `html=` capture. With `document`, the tab gets that HTML
@@ -495,7 +588,9 @@ def _render(
         try:
             owner = renderer if renderer is not None else _get_renderer()
             cdp = owner._get_cdp()
-            session = Session(cdp, width=vwidth, height=vheight, isolated=owner._remote)
+            session = Session(
+                cdp, width=vwidth, height=vheight, isolated=owner._isolated
+            )
             break
         except (ConnectionError_, ChromeStartError, OSError):
             if renderer is not None or attempt == _MAX_RETRIES:
@@ -538,17 +633,21 @@ def _render(
             time.sleep(delay)
         lap("wait")
 
+        # 0 is no limit for the image shown inline
+        inline_size = inline or None
+        image: tuple[bytes, ImageFormat] | None = None
+        element = cliprect is not None or (selector is not None and selector != "html")
         if fmt != "pdf":
-            data = capture_screenshot(
-                session,
-                fmt,
-                selector=selector,
-                cliprect=cliprect,
-                expand=expand,
-                zoom=zoom,
-                quality=quality,
-            )
-        elif cliprect is not None or (selector is not None and selector != "html"):
+            clip = screenshot_clip(session, selector, cliprect, expand, zoom)
+            data = shoot(session, clip, fmt, quality, max_size, max_pixels)
+            check_blank(session, data, fmt, *measure(data, fmt))
+            lap("capture")
+            if inline is not None:
+                image = inline_image(session, clip, fmt, data, quality, inline_size)
+                lap("inline")
+            return data, timing, tuple(session.diagnostics), image
+
+        if element:
             # Element-bounded PDF: a tight fit around the selector or cliprect.
             # Zoom is ignored, as vector output is resolution-independent.
             data = capture_element_pdf(
@@ -567,10 +666,21 @@ def _render(
                 landscape=landscape,
                 print_background=print_background,
             )
-        if fmt != "pdf":
-            check_blank(session, data, fmt, *measure(data, fmt))
         lap("capture")
-        return data, timing, tuple(session.diagnostics)
+        if inline is not None:
+            image = pdf_preview(
+                session,
+                element=element,
+                selector=selector,
+                cliprect=cliprect,
+                expand=expand,
+                page_size=page_size,
+                margins=margins,
+                landscape=landscape,
+                max_size=inline_size,
+            )
+            lap("inline")
+        return data, timing, tuple(session.diagnostics), image
     finally:
         session.close()
 
@@ -592,6 +702,8 @@ def webshot(
     timeout: float = 30,
     delay: float = 0.2,
     zoom: float = 1,
+    max_size: int | None = None,
+    max_pixels: int | None = None,
     quality: int | None = None,
     useragent: str | None = None,
     # PDF-specific options (only used when file ends with .pdf)
@@ -659,6 +771,13 @@ def webshot(
         Zoom/scale factor for raster images (PNG, JPEG, WebP). Values > 1
         produce higher resolution images. Ignored for PDF output since PDFs
         are vector format and always render at full resolution.
+    max_size
+        Largest width or height of the image, in pixels. Chrome draws a bigger
+        image smaller, keeping its proportions, so text stays sharp. About
+        1568 suits an image for a vision model. Ignored for PDF output.
+    max_pixels
+        Largest area of the image (width times height), in pixels, applied as
+        for `max_size`. Ignored for PDF output.
     quality
         JPEG or WebP quality, from 0 to 100. Ignored for PNG and PDF.
     useragent
@@ -702,6 +821,8 @@ def webshot(
             timeout=timeout,
             delay=delay,
             zoom=zoom,
+            max_size=max_size,
+            max_pixels=max_pixels,
             quality=quality,
             useragent=useragent,
             page_size=page_size,

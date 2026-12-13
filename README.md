@@ -87,7 +87,7 @@ nokap batch manifest.json -o shots/
 nokap doctor
 ```
 
-And an AI agent can take them itself: `pip install nokap[mcp]` adds an [MCP server](https://posit-dev.github.io/nokap/user-guide/ai-agent-integration.html) with `screenshot_url`, `screenshot_html`, `generate_pdf` and `doctor` tools.
+And an AI agent can take them itself: `pip install nokap[mcp]` adds an [MCP server](https://posit-dev.github.io/nokap/user-guide/ai-agent-integration.html) with `screenshot_url`, `screenshot_html`, `generate_pdf` and `doctor` tools. The capture tools return the image itself, sized for a vision model, and keep one browser running between captures.
 
 ## API
 
