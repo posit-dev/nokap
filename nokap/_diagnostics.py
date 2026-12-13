@@ -110,9 +110,11 @@ class PageMonitor:
         self._dropped = 0
         # The page's URL, after any redirects, for telling its own resources apart
         self.document_url: str | None = None
-        # Where the HTML of an `html=` capture is loaded from (a temporary file,
-        # or nokap's own URL on a remote browser), named "the HTML" in messages
+        # Where the HTML of an `html=` capture is loaded from (its base URL, or
+        # nokap's own URL), named "the HTML" in messages
         self.html_url: str | None = None
+        # What to say about a resource next to it that doesn't load
+        self.html_hint: str | None = None
         listeners = {
             "Page.lifecycleEvent": self._on_lifecycle,
             "Network.requestWillBeSent": self._on_request,
@@ -201,7 +203,7 @@ class PageMonitor:
         return name if line is None else f"{name}, line {line}"
 
     def _url(self, url: str | None) -> str | None:
-        """`url`, or None for the temporary file of an `html=` capture."""
+        """`url`, or None for the HTML of an `html=` capture."""
         return None if not url or url == self.html_url else url
 
     # -- Listeners ----------------------------------------------------------
@@ -274,18 +276,7 @@ class PageMonitor:
         if self.html_url is not None and url.startswith(
             self.html_url.rsplit("/", 1)[0] + "/"
         ):
-            if self.html_url.startswith("file:"):
-                hint = (
-                    "Relative paths in HTML from a string resolve against a "
-                    "temporary directory, so they don't load. Use absolute "
-                    "paths or URLs instead."
-                )
-            else:
-                hint = (
-                    "Relative paths in HTML from a string have nothing to load "
-                    "from on a remote browser. Use URLs the browser can reach, "
-                    "or put the resource in the HTML."
-                )
+            hint = self.html_hint
         # The page's own resources matter; third-party ones may well not
         severity: Severity = "error" if self._same_origin(url) else "warning"
         self.add(
