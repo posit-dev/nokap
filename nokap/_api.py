@@ -293,7 +293,7 @@ def capture(
     margins: float | tuple[float, float, float, float] = 0.5,
     landscape: bool = False,
     print_background: bool = False,
-    color_scheme: ColorScheme | None = None,
+    color_scheme: ColorScheme = "light",
     reduced_motion: bool = False,
     media: Media | None = None,
     background: str | None = None,
@@ -430,7 +430,7 @@ def _capture(
     margins: float | tuple[float, float, float, float] = 0.5,
     landscape: bool = False,
     print_background: bool = False,
-    color_scheme: ColorScheme | None = None,
+    color_scheme: ColorScheme = "light",
     reduced_motion: bool = False,
     media: Media | None = None,
     background: str | None = None,
@@ -459,7 +459,7 @@ def _capture(
         )
     if not timeout > 0:
         raise ValueError(f"'timeout' must be a positive number, not {timeout}.")
-    if color_scheme not in (None, "light", "dark"):
+    if color_scheme not in ("light", "dark"):
         raise ValueError(
             f"'color_scheme' must be 'light' or 'dark', not {color_scheme!r}."
         )
@@ -623,7 +623,7 @@ def _render(
     margins: float | tuple[float, float, float, float],
     landscape: bool,
     print_background: bool,
-    color_scheme: ColorScheme | None,
+    color_scheme: ColorScheme,
     reduced_motion: bool,
     media: Media | None,
     background: str | None,
@@ -675,13 +675,12 @@ def _render(
         check_wait_options(session, wait_for, wait_js)
         if useragent:
             session.set_user_agent(useragent)
-        features: dict[str, str] = {}
-        if color_scheme is not None:
-            features["prefers-color-scheme"] = color_scheme
-        if reduced_motion:
-            features["prefers-reduced-motion"] = "reduce"
-        if features or media is not None:
-            session.emulate_media(media or "", features)
+        # Set both, so the page doesn't get the system's
+        motion = "reduce" if reduced_motion else "no-preference"
+        session.emulate_media(
+            media or "",
+            {"prefers-color-scheme": color_scheme, "prefers-reduced-motion": motion},
+        )
         if background is not None:
             rgba = session.parse_color(background)
             if rgba is None:
@@ -803,7 +802,7 @@ def webshot(
     margins: float | tuple[float, float, float, float] = 0.5,
     landscape: bool = False,
     print_background: bool = False,
-    color_scheme: ColorScheme | None = None,
+    color_scheme: ColorScheme = "light",
     reduced_motion: bool = False,
     media: Media | None = None,
     background: str | None = None,
@@ -888,11 +887,13 @@ def webshot(
         Whether to print CSS backgrounds in PDF output.
     color_scheme
         `"light"` or `"dark"`: the color scheme the page's
-        `prefers-color-scheme` media queries see. None leaves the browser's.
+        `prefers-color-scheme` media queries see. It's light unless set, rather
+        than the system's, so captures look the same on every machine.
     reduced_motion
         Tell the page that the user prefers reduced motion (its
         `prefers-reduced-motion: reduce` media queries match), which turns
-        off animations on many sites.
+        off animations on many sites. Without it, they see no preference, rather
+        than the system's.
     media
         `"screen"` or `"print"`: the CSS media type to draw with. None draws
         images with screen styles and PDFs with print styles.

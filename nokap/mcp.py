@@ -161,10 +161,11 @@ _EMULATION_PROPERTIES: dict[str, Any] = {
         "type": "string",
         "description": (
             "The color scheme the page's prefers-color-scheme media queries "
-            "see: 'light' or 'dark'. Defaults to the browser's own, which "
-            "may follow the system's."
+            "see: 'light' or 'dark'. Defaults to light, whatever the "
+            "system's is."
         ),
         "enum": ["light", "dark"],
+        "default": "light",
     },
     "reduced_motion": {
         "type": "boolean",
@@ -909,7 +910,7 @@ Consider these factors and provide specific recommendations:
    - `nokap.from_html(html_str, file)`: For HTML strings (Great Tables, Plotly)
 
 3. **Selector strategy:**
-   - No selector: Captures the viewport only
+   - No selector: Captures the whole page, including content below the fold
    - `selector="html"`: Captures the full document (handles scroll)
    - `selector="table"` / `selector=".class"` / `selector="#id"`: Element-bounded
 

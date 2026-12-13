@@ -159,7 +159,7 @@ def _numbers(
 
 def _color_scheme(ctx: click.Context, param: click.Parameter, dark: Any) -> Any:
     """`--dark` or `--light` as the `color_scheme` of the library."""
-    return None if dark is None else "dark" if dark else "light"
+    return "dark" if dark else "light"
 
 
 def _capture_options(selector: str | None) -> Callable[[F], F]:
@@ -286,10 +286,10 @@ def _capture_options(selector: str | None) -> Callable[[F], F]:
         click.option(
             "--dark/--light",
             "color_scheme",
-            default=None,
+            default=False,
             callback=_color_scheme,
             help="Draw the page in its dark (or light) color scheme, the one its "
-            "prefers-color-scheme media queries pick.",
+            "prefers-color-scheme media queries pick (default: light).",
         ),
         click.option(
             "--reduced-motion",
