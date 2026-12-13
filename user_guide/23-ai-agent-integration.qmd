@@ -69,6 +69,39 @@ The server starts Chrome at its first capture and keeps it running, so later cap
 
 Captures run in worker threads, so the server still answers the client while a slow page loads.
 
+### Limits
+
+An agent decides what the server captures, from pages and HTML it may not have written, so the server limits what a capture can reach:
+
+- **Local files**, both the pages it loads and the files it writes, must be inside the client's [roots](https://modelcontextprotocol.io/specification/2025-06-18/client/roots): the directories the client says the agent works in. If the client declares none, the limit is the server's working directory. Paths are checked with their symbolic links followed, so a link out of a root doesn't count as inside it. A relative path (such as the default `file`, `screenshot.png`) is in the first root.
+- **Cloud metadata addresses** are blocked: `169.254.0.0/16` (link-local, which includes `169.254.169.254`), `fe80::/10`, `fd00:ec2::254`, `100.100.100.200`, `metadata.google.internal` and `metadata.goog`, and names that resolve to them.
+- **Everything else** on the network, `localhost` included, loads as usual, so an agent can capture the development server it just started.
+
+These apply to everything a page loads, its frames and redirects included. Each blocked request is a diagnostic of kind `"blocked"`, and a blocked page or output file fails the capture with a message that says why.
+
+Each capture tool also takes `block_network`, so an agent can capture HTML it doesn't trust with nothing loaded but `data:` and `blob:` URLs. It can only add to the server's limits, never lift them.
+
+Whoever sets up the server can change the limits with its flags, which the agent can't:
+
+| Flag | Effect |
+|------|--------|
+| `--allow-files PATH` | Allow local files in `PATH` instead of the client's roots. Repeat for more directories |
+| `--allow-url GLOB` | Let only what matches load, besides the page asked for: a host such as `*.example.com` or `localhost:8000`, or with `://`, a whole URL. Repeat for more |
+| `--block-network` | Fail every request a page makes, except for `data:` and `blob:` URLs |
+
+```json
+{
+  "mcpServers": {
+    "nokap": {
+      "command": "nokap-mcp",
+      "args": ["--allow-files", "/Users/me/reports", "--allow-url", "localhost:*"]
+    }
+  }
+}
+```
+
+A capture never runs longer than its `timeout` (30 seconds by default), whatever the page does. The limits control what pages load, not what their scripts do: see [Untrusted Pages](10-screenshots.qmd#untrusted-pages) for what can't be checked.
+
 ### Tool Reference
 
 #### `screenshot_url`
@@ -94,6 +127,7 @@ screenshot_url(
   reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
   media: str,            # "screen" or "print" (default: screen)
   background: str,       # CSS color where the page has none, or "transparent"
+  block_network: bool,   # Block every request but data: and blob: URLs (default: false)
 )
 ```
 
@@ -120,7 +154,8 @@ screenshot_html(
   reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
   media: str,            # "screen" or "print" (default: screen)
   background: str,       # CSS color where the page has none, or "transparent"
-  base_url: str,         # Where relative paths resolve (default: the server's directory)
+  block_network: bool,   # Block every request but data: and blob: URLs (default: false)
+  base_url: str,         # Where relative paths resolve (default: the first root)
 )
 ```
 
@@ -149,7 +184,8 @@ generate_pdf(
   reduced_motion: bool,  # Match prefers-reduced-motion: reduce (default: false)
   media: str,            # "screen" or "print" (default: print)
   background: str,       # CSS color where the page has none, or "transparent"
-  base_url: str,         # For raw HTML: where relative paths resolve (default: the server's directory)
+  block_network: bool,   # Block every request but data: and blob: URLs (default: false)
+  base_url: str,         # For raw HTML: where relative paths resolve (default: the first root)
 )
 ```
 
@@ -172,11 +208,11 @@ When a capture fails, the result is only the JSON, with `"status": "error"` and 
 
 For a page that draws its content after it loads, an agent should pass `wait_for` (or `wait_js`) rather than a longer `delay`: the capture happens as soon as the content is there, and a timeout says what never appeared.
 
-Relative paths in raw HTML resolve against `base_url`, which defaults to the server's working directory: wherever the client started it, often not where the agent's files are. An agent rendering HTML that links to local stylesheets or images should pass `base_url` as their directory, or an http or https URL for a site's paths.
+Relative paths in raw HTML resolve against `base_url`, which defaults to the client's first root (or the server's working directory, if there are none). An agent rendering HTML that links to local stylesheets or images elsewhere should pass `base_url` as their directory, inside the roots, or an http or https URL for a site's paths.
 
 #### `doctor`
 
-Checks system readiness. It takes no parameters. It returns the browser's path and version and whether it's `chrome-headless-shell`, then runs a test capture to confirm everything works. If no browser is found, the result includes a hint to run `nokap install-chrome` or set `CHROME_PATH`.
+Checks system readiness. It takes no parameters. It returns the browser's path and version and whether it's `chrome-headless-shell`, then runs a test capture to confirm everything works. Its `limits` say which directories local files may be in and what else is blocked. If no browser is found, the result includes a hint to run `nokap install-chrome` or set `CHROME_PATH`.
 
 ### Running Inside an Agent Sandbox
 
