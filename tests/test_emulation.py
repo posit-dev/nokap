@@ -67,12 +67,14 @@ class TestColorScheme:
         assert rgb(nokap.capture(html=DARK, color_scheme="light").data) == RED
         assert rgb(nokap.capture(html=LIGHT, color_scheme="light").data) == BLUE
 
-    @pytest.mark.parametrize("scheme", ["dark", "light"])
-    def test_a_tab_doesnt_keep_it(self, scheme) -> None:
-        # Without it, the page gets the browser's own, which may be the system's
-        default = rgb(nokap.capture(html=DARK).data)
-        nokap.capture(html=DARK, color_scheme=scheme)
-        assert rgb(nokap.capture(html=DARK).data) == default
+    def test_light_by_default(self) -> None:
+        # Whatever the system's is (full Chrome follows it)
+        assert rgb(nokap.capture(html=DARK).data) == RED
+        assert rgb(nokap.capture(html=LIGHT).data) == BLUE
+
+    def test_a_tab_doesnt_keep_it(self) -> None:
+        nokap.capture(html=DARK, color_scheme="dark")
+        assert rgb(nokap.capture(html=DARK).data) == RED
 
     def test_webshot(self, tmp_path) -> None:
         page = tmp_path / "page.html"
@@ -80,16 +82,24 @@ class TestColorScheme:
         out = nokap.webshot(page, tmp_path / "out.png", color_scheme="dark")
         assert rgb(out.read_bytes()) == BLUE
 
-    def test_invalid(self) -> None:
+    @pytest.mark.parametrize("scheme", ["dim", None])
+    def test_invalid(self, scheme) -> None:
         with pytest.raises(ValueError, match="'color_scheme' must be"):
-            nokap.capture(html=DARK, color_scheme="dim")  # type: ignore[arg-type]
+            nokap.capture(html=DARK, color_scheme=scheme)
 
 
 class TestReducedMotion:
     def test_on(self) -> None:
         assert rgb(nokap.capture(html=REDUCED, reduced_motion=True).data) == BLUE
 
-    def test_off(self) -> None:
+    def test_off_by_default(self) -> None:
+        # Whatever the system's is (CI runners often reduce motion)
+        no_preference = WHEN.format(when="(prefers-reduced-motion: no-preference)")
+        assert rgb(nokap.capture(html=REDUCED).data) == RED
+        assert rgb(nokap.capture(html=no_preference).data) == BLUE
+
+    def test_a_tab_doesnt_keep_it(self) -> None:
+        nokap.capture(html=REDUCED, reduced_motion=True)
         assert rgb(nokap.capture(html=REDUCED).data) == RED
 
     def test_with_dark(self) -> None:
