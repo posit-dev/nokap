@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import json
 import logging
+import platform
+import sys
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -85,6 +89,11 @@ CAPTURE_OPTIONS = [
     "--margins",
     "--landscape",
     "--print-background",
+    "--dark",
+    "--light",
+    "--reduced-motion",
+    "--media",
+    "--background",
 ]
 
 
@@ -143,20 +152,33 @@ class TestFromHtmlHelp:
 # ---------------------------------------------------------------------------
 
 
+DATA = b"\x89PNG not really"
+
+
+def fake_capture(file=None, diagnostics=()):
+    """A capture as `nokap.capture()` returns it, without Chrome."""
+    return nokap.Capture(
+        data=DATA,
+        format="png",
+        width=10,
+        height=5,
+        url="https://example.com/",
+        path=None if file is None else Path(file),
+        timing={"total": 0.5},
+        diagnostics=diagnostics,
+    )
+
+
 @pytest.fixture()
 def calls(monkeypatch):
-    """Record the calls to `nokap.webshot()` and `nokap.from_html()`."""
-    recorded: list[tuple[str, tuple, dict]] = []
+    """Record the calls to `nokap.capture()`, which returns a fake capture."""
+    recorded: list[dict] = []
 
-    def record(name):
-        def fake(*args, **kwargs):
-            recorded.append((name, args, kwargs))
-            return args[1]
+    def fake(**kwargs):
+        recorded.append(kwargs)
+        return fake_capture(kwargs.get("file"))
 
-        return fake
-
-    monkeypatch.setattr(nokap, "webshot", record("webshot"))
-    monkeypatch.setattr(nokap, "from_html", record("from_html"))
+    monkeypatch.setattr(nokap, "capture", fake)
     return recorded
 
 
@@ -165,6 +187,15 @@ def page(tmp_path):
     html_file = tmp_path / "page.html"
     html_file.write_text("<p>Hi</p>")
     return str(html_file)
+
+
+# The emulation options, at their defaults
+NO_EMULATION = {
+    "color_scheme": None,
+    "reduced_motion": False,
+    "media": None,
+    "background": None,
+}
 
 
 class TestCaptureOptions:
@@ -210,36 +241,45 @@ class TestCaptureOptions:
                 "--timeout",
                 "12.5",
                 "--strict",
+                "--dark",
+                "--reduced-motion",
+                "--media",
+                "print",
+                "--background",
+                "#123456",
             ],
         )
         assert result.exit_code == 0, result.output
         assert calls == [
-            (
-                "webshot",
-                ("https://example.com", "out.jpg"),
-                {
-                    "selector": None,
-                    "cliprect": (0.0, 10.0, 300.5, 200.0),
-                    "expand": (1, 2, 3, 4),
-                    "vwidth": 800,
-                    "vheight": 600,
-                    "zoom": 2.0,
-                    "max_size": 1568,
-                    "max_pixels": 1_000_000,
-                    "delay": 0.0,
-                    "wait_for": "#chart svg",
-                    "wait_until": "networkidle",
-                    "wait_js": "window.ready",
-                    "timeout": 12.5,
-                    "strict": True,
-                    "quality": 80,
-                    "useragent": "bot",
-                    "page_size": "a4",
-                    "margins": (1.0, 0.5, 1.0, 0.5),
-                    "landscape": True,
-                    "print_background": True,
-                },
-            )
+            {
+                "url": "https://example.com",
+                "file": "out.jpg",
+                "format": None,
+                "selector": None,
+                "cliprect": (0.0, 10.0, 300.5, 200.0),
+                "expand": (1, 2, 3, 4),
+                "vwidth": 800,
+                "vheight": 600,
+                "zoom": 2.0,
+                "max_size": 1568,
+                "max_pixels": 1_000_000,
+                "delay": 0.0,
+                "wait_for": "#chart svg",
+                "wait_until": "networkidle",
+                "wait_js": "window.ready",
+                "timeout": 12.5,
+                "strict": True,
+                "quality": 80,
+                "useragent": "bot",
+                "page_size": "a4",
+                "margins": (1.0, 0.5, 1.0, 0.5),
+                "landscape": True,
+                "print_background": True,
+                "color_scheme": "dark",
+                "reduced_motion": True,
+                "media": "print",
+                "background": "#123456",
+            }
         ]
 
     def test_defaults_match_the_library(self, runner, calls):
@@ -247,8 +287,10 @@ class TestCaptureOptions:
 
         result = runner.invoke(cli, ["webshot", "https://example.com"])
         assert result.exit_code == 0, result.output
-        _, args, kwargs = calls[0]
-        assert args == ("https://example.com", "webshot.png")
+        kwargs = dict(calls[0])
+        assert kwargs.pop("url") == "https://example.com"
+        assert kwargs.pop("file") == "webshot.png"
+        assert kwargs.pop("format") is None
         defaults = {
             name: param.default
             for name, param in inspect.signature(nokap._api.webshot).parameters.items()
@@ -256,13 +298,18 @@ class TestCaptureOptions:
         }
         assert kwargs == defaults
 
+    def test_light(self, runner, calls):
+        result = runner.invoke(cli, ["webshot", "x.html", "--light"])
+        assert result.exit_code == 0, result.output
+        assert calls[0]["color_scheme"] == "light"
+
     def test_one_number_stays_a_number(self, runner, calls):
         result = runner.invoke(
             cli, ["webshot", "x.html", "out.pdf", "--margins", "0", "-e", "5"]
         )
         assert result.exit_code == 0, result.output
-        assert calls[0][2]["margins"] == 0.0
-        assert calls[0][2]["expand"] == 5
+        assert calls[0]["margins"] == 0.0
+        assert calls[0]["expand"] == 5
 
     @pytest.mark.parametrize(
         ("option", "value", "message"),
@@ -275,6 +322,8 @@ class TestCaptureOptions:
             ("--page-size", "b5", "b5"),
             ("--wait-until", "idle", "idle"),
             ("--timeout", "soon", "soon"),
+            ("--media", "tv", "tv"),
+            ("--format", "gif", "gif"),
         ],
     )
     def test_invalid_values(self, runner, calls, option, value, message):
@@ -299,8 +348,9 @@ class TestCaptureOptions:
             ],
         )
         assert result.exit_code == 0, result.output
-        name, args, kwargs = calls[0]
-        assert (name, args[0], args[1]) == ("from_html", "<p>Hi</p>", "out.pdf")
+        kwargs = calls[0]
+        assert (kwargs["html"], kwargs["file"]) == ("<p>Hi</p>", "out.pdf")
+        assert "url" not in kwargs
         assert kwargs["selector"] == "html"
         assert kwargs["page_size"] == "legal"
         assert kwargs["landscape"] is True
@@ -310,8 +360,8 @@ class TestCaptureOptions:
     def test_cliprect_replaces_the_default_selector(self, runner, calls, page):
         result = runner.invoke(cli, ["from-html", page, "--cliprect", "0,0,10,10"])
         assert result.exit_code == 0, result.output
-        assert calls[0][2]["selector"] is None
-        assert calls[0][2]["cliprect"] == (0, 0, 10, 10)
+        assert calls[0]["selector"] is None
+        assert calls[0]["cliprect"] == (0, 0, 10, 10)
 
     @pytest.mark.parametrize("command", ["webshot", "from-html"])
     def test_selector_and_cliprect_conflict(self, runner, calls, page, command):
@@ -322,14 +372,334 @@ class TestCaptureOptions:
         assert "either --selector or --cliprect" in result.output
         assert calls == []
 
-    def test_value_errors_are_reported(self, runner, monkeypatch):
-        def fail(*args, **kwargs):
-            raise ValueError("bad value")
+    @pytest.mark.parametrize("error", [ValueError("bad value"), OSError("bad value")])
+    def test_value_and_os_errors_are_reported(self, runner, monkeypatch, error):
+        def fail(**kwargs):
+            raise error
 
-        monkeypatch.setattr(nokap, "webshot", fail)
+        monkeypatch.setattr(nokap, "capture", fail)
         result = runner.invoke(cli, ["webshot", "x.html"])
         assert result.exit_code == 1
         assert "Error: bad value" in result.output
+
+
+class TestStdinAndStdout:
+    def test_html_from_stdin(self, runner, calls):
+        result = runner.invoke(
+            cli, ["from-html", "-", "out.png"], input="<p>Héllo</p>".encode()
+        )
+        assert result.exit_code == 0, result.output
+        assert calls[0]["html"] == "<p>Héllo</p>"
+        assert calls[0]["base_url"] == "."
+        assert result.stdout == "out.png\n"
+
+    def test_a_file_resolves_against_its_directory(self, runner, calls, page):
+        result = runner.invoke(cli, ["from-html", page, "out.png"])
+        assert result.exit_code == 0, result.output
+        assert calls[0]["base_url"] == Path(page).resolve().parent
+
+    @pytest.mark.parametrize("source", ["file", "stdin"])
+    def test_base_url_overrides_the_default(self, runner, calls, page, source):
+        html_file = page if source == "file" else "-"
+        result = runner.invoke(
+            cli,
+            ["from-html", html_file, "out.png", "--base-url", "https://x.org/a/"],
+            input=b"<p>Hi</p>",
+        )
+        assert result.exit_code == 0, result.output
+        assert calls[0]["base_url"] == "https://x.org/a/"
+
+    def test_output_to_stdout(self, runner, calls):
+        result = runner.invoke(cli, ["webshot", "x.html", "-"])
+        assert result.exit_code == 0, result.output
+        assert result.stdout_bytes == DATA
+        assert result.stderr == ""
+        assert calls[0]["file"] is None
+        assert calls[0]["format"] == "png"
+
+    def test_stdin_to_stdout(self, runner, calls):
+        result = runner.invoke(
+            cli, ["from-html", "-", "-", "--format", "WebP"], input=b"<p>Hi</p>"
+        )
+        assert result.exit_code == 0, result.output
+        assert result.stdout_bytes == DATA
+        assert calls[0]["html"] == "<p>Hi</p>"
+        assert (calls[0]["file"], calls[0]["format"]) == (None, "webp")
+
+    @pytest.mark.parametrize(
+        ("format_", "file"),
+        [("jpg", "webshot.jpg"), ("jpeg", "webshot.jpg"), ("pdf", "webshot.pdf")],
+    )
+    def test_format_names_the_default_file(self, runner, calls, format_, file):
+        result = runner.invoke(cli, ["webshot", "x.html", "--format", format_])
+        assert result.exit_code == 0, result.output
+        assert (calls[0]["file"], calls[0]["format"]) == (file, format_)
+
+    def test_errors_go_to_stderr(self, runner, monkeypatch):
+        def fail(**kwargs):
+            raise nokap.SelectorError("#nope")
+
+        monkeypatch.setattr(nokap, "capture", fail)
+        result = runner.invoke(cli, ["webshot", "x.html", "-", "-s", "#nope"])
+        assert result.exit_code == 1
+        assert result.stdout_bytes == b""
+        assert "Error: No element matches selector: '#nope'" in result.stderr
+
+
+def json_lines(text):
+    return [json.loads(line) for line in text.splitlines()]
+
+
+class TestJSON:
+    """With --json, the commands print JSON that tools can rely on."""
+
+    SUCCESS = {
+        "schema": 1,
+        "status": "success",
+        "format": "png",
+        "mime_type": "image/png",
+        "width": 10,
+        "height": 5,
+        "bytes": len(DATA),
+        "url": "https://example.com/",
+        "path": "out.png",
+        "timing": {"total": 0.5},
+        "diagnostics": [],
+    }
+
+    @pytest.mark.parametrize(
+        "args",
+        [
+            ["--json", "webshot", "x.html", "out.png"],
+            ["webshot", "x.html", "out.png", "--json"],
+        ],
+    )
+    def test_success(self, runner, calls, args):
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout) == self.SUCCESS
+        assert result.stderr == ""
+
+    def test_from_html(self, runner, calls, page):
+        result = runner.invoke(cli, ["--json", "from-html", page, "out.png"])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout) == self.SUCCESS
+
+    def test_selector_miss(self, runner, monkeypatch):
+        def fail(**kwargs):
+            raise nokap.SelectorError("#nope")
+
+        monkeypatch.setattr(nokap, "capture", fail)
+        result = runner.invoke(cli, ["--json", "webshot", "x.html", "-s", "#nope"])
+        assert result.exit_code == 1
+        assert json.loads(result.stdout) == {
+            "schema": 1,
+            "status": "error",
+            "error": {
+                "type": "SelectorError",
+                "message": "No element matches selector: '#nope'",
+                "hint": "Check the selector. If the element is drawn after the page "
+                "loads, wait for it with --wait-for.",
+            },
+            "diagnostics": [],
+        }
+        assert result.stderr == ""
+
+    def test_strict_failure_has_the_diagnostics(self, runner, monkeypatch):
+        def fail(**kwargs):
+            log(WARNING, ERROR)
+            raise nokap.CaptureProblemError((WARNING, ERROR), None)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(nokap, "capture", fail)
+        result = runner.invoke(cli, ["--json", "webshot", "x.html", "--strict"])
+        assert result.exit_code == 1
+        output = json.loads(result.stdout)
+        assert output["error"]["type"] == "CaptureProblemError"
+        assert output["diagnostics"] == [WARNING.to_dict(), ERROR.to_dict()]
+        # The JSON has them, so they aren't printed as well
+        assert result.stderr == ""
+
+    def test_warnings_are_only_in_the_json(self, runner, monkeypatch):
+        def capture(**kwargs):
+            log(WARNING)
+            return fake_capture(kwargs["file"], diagnostics=(WARNING,))
+
+        monkeypatch.setattr(nokap, "capture", capture)
+        result = runner.invoke(cli, ["--json", "webshot", "x.html", "out.png"])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout)["diagnostics"] == [WARNING.to_dict()]
+        assert result.stderr == ""
+
+    def test_with_stdout_output_it_goes_to_stderr(self, runner, calls):
+        result = runner.invoke(cli, ["--json", "webshot", "x.html", "-"])
+        assert result.exit_code == 0, result.output
+        assert result.stdout_bytes == DATA
+        assert json.loads(result.stderr) == self.SUCCESS | {"path": None}
+
+    def test_usage_errors_are_not_json(self, runner, calls):
+        # Click reports these before the command runs
+        result = runner.invoke(cli, ["--json", "webshot", "x.html", "-z", "big"])
+        assert result.exit_code == 2
+        assert "Invalid value" in result.output
+
+    def test_batch_with_bad_jobs(self, runner, tmp_path, monkeypatch):
+        def capture(**kwargs):
+            if "bad" in kwargs.get("url", ""):
+                raise nokap.SelectorError("#nope")
+            return fake_capture(kwargs["file"])
+
+        monkeypatch.setattr(nokap, "capture", capture)
+        manifest = tmp_path / "jobs.json"
+        manifest.write_text(
+            json.dumps(
+                [
+                    {"url": "good.html", "file": "a.png"},
+                    {"url": "bad.html", "file": "b.png", "selector": "#nope"},
+                    {"url": "good.html"},
+                    {"url": "good.html", "file": "c.png", "zoomm": 2},
+                ]
+            )
+        )
+        out = tmp_path / "out"
+        result = runner.invoke(cli, ["batch", str(manifest), "-o", str(out), "--json"])
+        assert result.exit_code == 1
+        lines = json_lines(result.stdout)
+        assert lines[0] == {"job": 1, **self.SUCCESS, "path": str(out / "a.png")}
+        assert lines[1] == {
+            "schema": 1,
+            "job": 2,
+            "file": str(out / "b.png"),
+            "status": "error",
+            "error": {
+                "type": "SelectorError",
+                "message": "No element matches selector: '#nope'",
+                "hint": "Check the selector. If the element is drawn after the page "
+                "loads, wait for it with --wait-for.",
+            },
+            "diagnostics": [],
+        }
+        assert lines[2] == {
+            "schema": 1,
+            "job": 3,
+            "status": "error",
+            "file": None,
+            "error": {
+                "type": "InvalidJob",
+                "message": "The job has no 'file' key.",
+                "hint": None,
+            },
+            "diagnostics": [],
+        }
+        assert lines[3]["error"]["message"] == "The job has unknown keys: zoomm."
+        assert lines[3]["error"]["hint"].startswith("Valid keys: url, html, file,")
+        assert lines[3]["file"] == str(out / "c.png")
+        assert lines[4] == {
+            "schema": 1,
+            "status": "error",
+            "summary": {"total": 4, "succeeded": 1, "failed": 3},
+        }
+        assert len(lines) == 5
+        assert result.stderr == ""
+
+    def test_batch_success_summary(self, runner, tmp_path, calls):
+        manifest = tmp_path / "jobs.json"
+        manifest.write_text(json.dumps([{"html": "<p>a</p>", "file": "a.png"}]))
+        result = runner.invoke(
+            cli, ["--json", "batch", str(manifest), "-o", str(tmp_path)]
+        )
+        assert result.exit_code == 0, result.output
+        assert json_lines(result.stdout)[-1] == {
+            "schema": 1,
+            "status": "success",
+            "summary": {"total": 1, "succeeded": 1, "failed": 0},
+        }
+
+    @pytest.mark.parametrize(
+        ("content", "message"),
+        [("not json", "Can't read the manifest"), ("{}", "must be a JSON array")],
+    )
+    def test_batch_bad_manifest(self, runner, tmp_path, calls, content, message):
+        manifest = tmp_path / "jobs.json"
+        manifest.write_text(content)
+        result = runner.invoke(cli, ["--json", "batch", str(manifest)])
+        assert result.exit_code == 1
+        output = json.loads(result.stdout)
+        assert output["status"] == "error"
+        assert output["error"]["type"] == "InvalidManifest"
+        assert message in output["error"]["message"]
+
+    def test_info(self, runner, monkeypatch):
+        monkeypatch.setattr("nokap._cli.find_chrome", lambda: sys.executable)
+        result = runner.invoke(cli, ["info", "--json"])
+        assert result.exit_code == 0, result.output
+        output = json.loads(result.stdout)
+        assert set(output) == {
+            "schema",
+            "status",
+            "nokap",
+            "python",
+            "platform",
+            "platform_detail",
+            "browser",
+        }
+        assert output["status"] == "success"
+        assert output["browser"] == {
+            "path": sys.executable,
+            "type": "full browser",
+            "version": f"Python {platform.python_version()}",
+        }
+
+    def test_info_without_a_browser(self, runner, monkeypatch):
+        def missing():
+            raise ChromeNotFoundError()
+
+        monkeypatch.setattr("nokap._cli.find_chrome", missing)
+        result = runner.invoke(cli, ["--json", "info"])
+        assert result.exit_code == 1
+        output = json.loads(result.stdout)
+        assert output["status"] == "error"
+        assert output["browser"] is None
+        assert output["error"]["type"] == "ChromeNotFoundError"
+        assert "install-chrome" in output["error"]["hint"]
+
+    def test_doctor_without_a_browser(self, runner, monkeypatch):
+        def missing():
+            raise ChromeNotFoundError()
+
+        monkeypatch.setattr("nokap._cli.find_chrome", missing)
+        result = runner.invoke(cli, ["--json", "doctor"])
+        assert result.exit_code == 1
+        output = json.loads(result.stdout)
+        assert output["status"] == "error"
+        assert output["steps"] == [{"name": "find", "status": "error"}]
+        assert output["error"]["type"] == "ChromeNotFoundError"
+
+    def test_install_chrome(self, runner, monkeypatch):
+        monkeypatch.setattr(nokap, "install_chrome", lambda v, force=False: "/cache/x")
+        monkeypatch.setenv("CHROME_PATH", "/usr/bin/chromium")
+        result = runner.invoke(cli, ["--json", "install-chrome"])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout) == {
+            "schema": 1,
+            "status": "success",
+            "path": "/cache/x",
+            "chrome_path": "/usr/bin/chromium",
+            "chrome_path_takes_precedence": True,
+        }
+        assert "Installing" in result.stderr
+
+    def test_install_chrome_failure(self, runner, monkeypatch):
+        def fail(version, *, force=False):
+            raise nokap.NokapError("offline")
+
+        monkeypatch.setattr(nokap, "install_chrome", fail)
+        result = runner.invoke(cli, ["install-chrome", "--json"])
+        assert result.exit_code == 1
+        assert json.loads(result.stdout)["error"] == {
+            "type": "NokapError",
+            "message": "offline",
+            "hint": None,
+        }
 
 
 WARNING = nokap.Diagnostic("console", "warning", "console.warn: careful")
@@ -346,11 +716,11 @@ def log(*diagnostics):
 
 class TestWarnings:
     def test_printed_after_the_path(self, runner, monkeypatch):
-        def capture(url, file, **kwargs):
+        def capture(**kwargs):
             log(WARNING, ERROR)
-            return file
+            return fake_capture(kwargs["file"])
 
-        monkeypatch.setattr(nokap, "webshot", capture)
+        monkeypatch.setattr(nokap, "capture", capture)
         result = runner.invoke(cli, ["webshot", "x.html", "out.png"])
         assert result.exit_code == 0, result.output
         assert result.stdout == "out.png\n"
@@ -359,11 +729,11 @@ class TestWarnings:
         )
 
     def test_strict_failure_lists_errors_once(self, runner, monkeypatch, page):
-        def capture(html, file, **kwargs):
+        def capture(**kwargs):
             log(WARNING, ERROR)
             raise nokap.CaptureProblemError((WARNING, ERROR), None)  # type: ignore[arg-type]
 
-        monkeypatch.setattr(nokap, "from_html", capture)
+        monkeypatch.setattr(nokap, "capture", capture)
         result = runner.invoke(cli, ["from-html", page, "--strict"])
         assert result.exit_code == 1
         assert result.stderr == (
@@ -375,17 +745,18 @@ class TestWarnings:
     def test_handler_is_removed(self, runner, calls):
         before = list(logging.getLogger("nokap").handlers)
         runner.invoke(cli, ["webshot", "x.html"])
+        runner.invoke(cli, ["--json", "webshot", "x.html"])
         assert logging.getLogger("nokap").handlers == before
 
     def test_batch_indents_them_under_the_job(self, runner, tmp_path, monkeypatch):
-        def capture(url, file, **kwargs):
-            if "bad" in url:
+        def capture(**kwargs):
+            if "bad" in kwargs["url"]:
                 log(ERROR)
                 raise nokap.CaptureProblemError((ERROR,), None)  # type: ignore[arg-type]
             log(WARNING)
-            return file
+            return fake_capture(kwargs["file"])
 
-        monkeypatch.setattr(nokap, "webshot", capture)
+        monkeypatch.setattr(nokap, "capture", capture)
         manifest = tmp_path / "jobs.json"
         manifest.write_text(
             '[{"url": "good.html", "file": "a.png"},'
@@ -402,16 +773,19 @@ class TestWarnings:
 
 class TestBatchOptions:
     def run(self, runner, tmp_path, jobs, *args):
-        import json
-
         manifest = tmp_path / "jobs.json"
         manifest.write_text(json.dumps(jobs))
         out_dir = tmp_path / "out"
         return runner.invoke(cli, ["batch", str(manifest), "-o", str(out_dir), *args])
 
+    @staticmethod
+    def options(call):
+        """The options of a call, without its source and file."""
+        return {k: v for k, v in call.items() if k not in ("url", "html", "file")}
+
     def test_help_shows_all_options(self, runner):
         result = runner.invoke(cli, ["batch", "--help"])
-        for option in CAPTURE_OPTIONS:
+        for option in [*CAPTURE_OPTIONS, "--json"]:
             assert option in result.output
 
     def test_every_webshot_keyword_is_a_job_key(self, runner, tmp_path, calls):
@@ -424,18 +798,22 @@ class TestBatchOptions:
             "quality": 70,
             "useragent": "bot",
             "vwidth": 400,
+            "color_scheme": "dark",
+            "background": "transparent",
         }
         result = self.run(runner, tmp_path, [job])
         assert result.exit_code == 0, result.output
-        name, _, kwargs = calls[0]
-        assert name == "webshot"
-        assert kwargs == {
+        assert calls[0]["url"] == "https://example.com"
+        assert calls[0]["file"] == str(tmp_path / "out" / "a.jpg")
+        assert self.options(calls[0]) == {
             "cliprect": (0, 0, 100, 50),
             "margins": (1, 0, 1, 0),
             "expand": 2,
             "quality": 70,
             "useragent": "bot",
             "vwidth": 400,
+            "color_scheme": "dark",
+            "background": "transparent",
         }
 
     def test_command_line_options_are_defaults(self, runner, tmp_path, calls):
@@ -444,28 +822,56 @@ class TestBatchOptions:
             {"html": "<p>b</p>", "file": "b.pdf", "margins": 0, "landscape": False},
         ]
         result = self.run(
-            runner, tmp_path, jobs, "--margins", "1", "--landscape", "-z", "2"
+            runner, tmp_path, jobs, "--margins", "1", "--landscape", "-z", "2", "--dark"
         )
         assert result.exit_code == 0, result.output
-        assert calls[0][2] == {"margins": 1.0, "landscape": True, "zoom": 2.0}
-        assert calls[1][2] == {"margins": 0, "landscape": False, "zoom": 2.0}
+        assert calls[0]["html"] == "<p>a</p>"
+        assert self.options(calls[0]) == {
+            "selector": "html",
+            "margins": 1.0,
+            "landscape": True,
+            "zoom": 2.0,
+            "color_scheme": "dark",
+        }
+        assert self.options(calls[1]) == {
+            "selector": "html",
+            "margins": 0,
+            "landscape": False,
+            "zoom": 2.0,
+            "color_scheme": "dark",
+        }
 
     def test_job_cliprect_replaces_the_default_selector(self, runner, tmp_path, calls):
-        jobs = [{"html": "<p>a</p>", "file": "a.png", "cliprect": [0, 0, 5, 5]}]
+        jobs = [
+            {"html": "<p>a</p>", "file": "a.png", "cliprect": [0, 0, 5, 5]},
+            {"url": "x.html", "file": "b.png", "cliprect": [0, 0, 5, 5]},
+        ]
         result = self.run(runner, tmp_path, jobs, "-s", "p")
         assert result.exit_code == 0, result.output
-        assert "selector" not in calls[0][2]
+        assert calls[0]["selector"] is None
+        assert "selector" not in calls[1]
 
-    def test_encoding_only_for_html_jobs(self, runner, tmp_path, calls):
+    def test_encoding_and_base_url_only_for_html_jobs(self, runner, tmp_path, calls):
         jobs = [
-            {"html": "<p>a</p>", "file": "a.png", "encoding": "latin-1"},
+            {
+                "html": "<p>a</p>",
+                "file": "a.png",
+                "encoding": "latin-1",
+                "base_url": "assets",
+            },
             {"url": "https://example.com", "file": "b.png", "encoding": "latin-1"},
+            {"url": "https://example.com", "file": "c.png", "base_url": "assets"},
         ]
         result = self.run(runner, tmp_path, jobs)
         assert result.exit_code == 1
-        assert [call[0] for call in calls] == ["from_html"]
-        assert calls[0][2] == {"encoding": "latin-1"}
+        assert len(calls) == 1
+        assert self.options(calls[0]) == {
+            "selector": "html",
+            "encoding": "latin-1",
+            "base_url": "assets",
+        }
         assert "unknown keys: encoding" in result.output
+        assert "unknown keys: base_url" in result.output
 
     def test_unknown_keys_fail_the_job_and_list_valid_keys(
         self, runner, tmp_path, calls
@@ -481,6 +887,12 @@ class TestBatchOptions:
         assert "quality" in result.output and "cliprect" in result.output
         assert "1/2 succeeded" in result.output
         assert len(calls) == 1
+
+    def test_an_entry_that_is_not_an_object(self, runner, tmp_path, calls):
+        result = self.run(runner, tmp_path, ["a.png", {"url": "x", "file": "b.png"}])
+        assert result.exit_code == 1
+        assert "Skipping entry that isn't an object" in result.output
+        assert "1/2 succeeded" in result.output
 
 
 # ---------------------------------------------------------------------------
@@ -860,6 +1272,31 @@ class TestCLIErrorHandling:
         assert result.exit_code == 1
         assert "Error:" in result.output
 
+    def test_selector_miss_json(self, runner, tmp_path):
+        html_file = tmp_path / "page.html"
+        html_file.write_text("<html><body><p>Hello</p></body></html>")
+        result = runner.invoke(
+            cli, ["--json", "webshot", str(html_file), "-", "-s", "#missing"]
+        )
+        assert result.exit_code == 1
+        assert result.stdout_bytes == b""
+        output = json.loads(result.stderr)
+        assert output["status"] == "error"
+        assert output["error"]["type"] == "SelectorError"
+        assert "#missing" in output["error"]["message"]
+
+    def test_success_json(self, runner, tmp_path):
+        html_file = tmp_path / "page.html"
+        html_file.write_text("<p>Hello</p>")
+        out = tmp_path / "out.png"
+        result = runner.invoke(cli, ["from-html", str(html_file), str(out), "--json"])
+        assert result.exit_code == 0, result.output
+        output = json.loads(result.stdout)
+        assert output["status"] == "success"
+        assert output["path"] == str(out.resolve())
+        assert output["bytes"] == out.stat().st_size
+        assert output["diagnostics"] == []
+
     def test_from_html_nonexistent_file(self, runner):
         result = runner.invoke(cli, ["from-html", "/does/not/exist.html", "out.png"])
         assert result.exit_code != 0
@@ -943,6 +1380,19 @@ class TestDoctor:
     def test_doctor_reports_timing(self, runner):
         result = runner.invoke(cli, ["doctor"])
         assert "ms" in result.output
+
+    def test_doctor_json(self, runner):
+        result = runner.invoke(cli, ["doctor", "--json"])
+        assert result.exit_code == 0, result.output
+        output = json.loads(result.stdout)
+        assert (output["schema"], output["status"]) == (1, "success")
+        steps = output["steps"]
+        assert [step["name"] for step in steps] == ["find", "launch", "png", "pdf"]
+        assert all(step["status"] == "success" for step in steps)
+        assert all(step["ms"] >= 0 for step in steps)
+        assert steps[0]["path"] == nokap.find_chrome()
+        assert steps[1]["transport"] in ("pipe", "websocket")
+        assert steps[2]["bytes"] > 0 and steps[3]["bytes"] > 0
 
 
 # ---------------------------------------------------------------------------
