@@ -5,6 +5,7 @@ from ._browser import Chrome, find_chrome
 from ._capture import Capture
 from ._diagnostics import Diagnostic
 from ._errors import (
+    BlockedError,
     CaptureProblemError,
     CDPError,
     ChromeNotFoundError,
@@ -31,6 +32,7 @@ __all__ = [
     "Chrome",
     "Session",
     "NokapError",
+    "BlockedError",
     "CaptureProblemError",
     "CDPError",
     "ChromeNotFoundError",
