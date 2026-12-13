@@ -177,11 +177,11 @@ nokap.webshot("https://example.com", "dark.png", color_scheme="dark")
 nokap.webshot("https://example.com", "light.png", color_scheme="light")
 ```
 
-Without it, the page gets the browser's own preference, which for full Chrome can follow the system's. Set it when the capture should look the same everywhere.
+Without it, the page sees light, whatever the system's color scheme is, so a capture looks the same on every machine.
 
 ### `reduced_motion`
 
-`reduced_motion=True` makes `prefers-reduced-motion: reduce` match. Many sites then turn off their animations and transitions, which makes for steadier screenshots than a longer `delay`.
+`reduced_motion=True` makes `prefers-reduced-motion: reduce` match. Many sites then turn off their animations and transitions, which makes for steadier screenshots than a longer `delay`. Without it, the page sees no preference, even on a system set to reduce motion.
 
 ### `media`: screen or print
 
