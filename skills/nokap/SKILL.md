@@ -72,7 +72,7 @@ Key parameters:
 - `vwidth` / `vheight`: Viewport dimensions (default: 992×744)
 - `quality`: JPEG/WebP quality, 0 to 100
 - `useragent`: Custom User-Agent string
-- `color_scheme`: `"light"` or `"dark"`, for `prefers-color-scheme` (default: the browser's own, which full Chrome takes from the system)
+- `color_scheme`: `"light"` or `"dark"`, for `prefers-color-scheme` (default: light, whatever the system's is)
 - `reduced_motion`: Match `prefers-reduced-motion: reduce`
 - `media`: `"screen"` or `"print"`, the CSS media type (a PDF uses print styles unless this is `"screen"`)
 - `background`: A CSS color for the page's default background, or `"transparent"` (PNG, WebP); the page's own background still wins
@@ -111,7 +111,7 @@ Close the shared default renderer used by module calls without `renderer=`. Expl
 2. `selector` and `cliprect` are mutually exclusive: never pass both.
 3. For content drawn by JavaScript after `load` (charts, fetched data), use `wait_for=` or `wait_js=` instead of a long `delay`. Raise `timeout` for slow pages, not `delay`.
 4. `zoom` only affects raster images (PNG/JPEG/WebP), not PDF output. PDFs are vector and always sharp.
-5. `from_html()` defaults to `selector="html"` (full document), while `webshot()` defaults to `selector=None` (viewport only).
+5. `from_html()` defaults to `selector="html"` (the document element), while `webshot()` defaults to `selector=None` (the whole page). Both include content below the fold; only `selector=None` includes content that overflows sideways.
 6. Module calls without `renderer=` create a shared default on first use, and replace it after it is closed or its browser exits. Explicit renderers do not restart their browser.
 7. Local file paths are auto-converted to `file://` URLs: no manual conversion needed.
 8. `expand` uses CSS pixel units and applies padding around the selector bounding box.

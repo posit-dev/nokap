@@ -26,7 +26,7 @@ nokap.from_html(html, "output.png")
 Key differences from `webshot()`:
 
 - Accepts an HTML string directly (no need to write a file manually)
-- Defaults to `selector="html"` (captures the full document, not just viewport)
+- Defaults to `selector="html"` (the document element, content below the fold included)
 - Sends the HTML straight to the browser, with no temp file, so any size works
 - Resolves relative paths against `base_url` (default: the current directory)
 
@@ -249,7 +249,7 @@ nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
 
 ## Gotchas
 
-1. `from_html()` defaults to `selector="html"`; it captures the full document, not just the viewport. This differs from `webshot()` which defaults to `selector=None` (viewport-only).
+1. `from_html()` defaults to `selector="html"`, the document element, while `webshot()` defaults to `selector=None`, the whole page. Both include content below the fold; only `selector=None` includes content that overflows sideways.
 2. Relative paths resolve against `base_url`, the current directory by default, not the directory of the script that made the HTML. Set `base_url=` to where the files are.
 3. External CSS and scripts (CDN links) load before the capture. For content those scripts draw afterward, add `wait_for=` (a selector inside the drawn content) or `wait_js=`. A script error or a resource that failed to load shows up in `capture().diagnostics`, with line numbers counted in your HTML string.
 4. nokap auto-detects wide elements (tables wider than viewport) and expands the viewport. You generally don't need to set `vwidth` manually for tables.
