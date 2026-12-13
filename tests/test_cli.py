@@ -191,7 +191,7 @@ def page(tmp_path):
 
 # The emulation options, at their defaults
 NO_EMULATION = {
-    "color_scheme": None,
+    "color_scheme": "light",
     "reduced_motion": False,
     "media": None,
     "background": None,
