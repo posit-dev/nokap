@@ -60,7 +60,21 @@ reference:
     contents:
       - webshot
       - from_html
+      - capture
       - close
+
+  - title: Results
+    desc: What a capture returns, and the problems it noticed
+    contents:
+      - name: Capture
+        members: true
+      - Diagnostic
+
+  - title: Renderers
+    desc: A browser of your own, launched or already running
+    contents:
+      - name: Renderer
+        members: true
 
   - title: Browser Management
     desc: Chrome process lifecycle and discovery
@@ -85,6 +99,7 @@ reference:
       - ChromeStartError
       - NavigationError
       - BlockedError
+      - CaptureProblemError
       - PageLoadTimeout
       - SelectorError
 
