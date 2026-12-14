@@ -154,7 +154,12 @@ nokap.from_html(html, "asym.pdf", selector="table", expand=(10, 20, 10, 20))
 
 ### Backgrounds
 
-Element-bounded PDFs include CSS backgrounds by default. This is intentional: when you're exporting a styled table or chart, the background colors, borders, and shading are typically essential to the visual design. Full-page PDFs follow Chrome's printing convention and omit backgrounds unless you explicitly set `print_background=True`.
+Element-bounded PDFs follow the same printing convention as full-page ones: CSS background colors and images are left out unless you set `print_background=True`. When you're exporting a styled table or chart, the background colors and shading are usually part of the design, so set it:
+
+```{python}
+#| eval: false
+nokap.from_html(html, "table.pdf", selector="table", print_background=True)
+```
 
 ### Wide Tables
 
@@ -182,7 +187,7 @@ To summarize the two PDF modes and when to reach for each:
 | **Trigger** | `.pdf` output, no selector | `.pdf` output + `selector` |
 | **Paper size** | Standard (letter, A4, etc.) | Sized to element |
 | **Content** | Entire page | Just the selected element |
-| **Backgrounds** | Off by default | On by default |
+| **Backgrounds** | Off by default | Off by default |
 | **Use case** | Print a document | Export a table/chart for slides |
 
 Both modes produce true vector PDFs with selectable text. The choice comes down to whether you want a traditional paginated document or a compact, element-sized artifact for embedding elsewhere.
@@ -240,6 +245,6 @@ nokap.from_html(html, "table_for_slides.pdf", selector="table", expand=10)
 This page covered both full-page and element-bounded PDF generation from standard paper sizes and margins to the tightly-fitted, selector-driven PDFs that are ideal for embedding in presentations. Because PDFs are vector format, you get crisp text at any zoom level without worrying about pixel density.
 
 - [The CLI](13-cli.qmd): Generate PDFs from the command line
-- [Integration with Great Tables](20-great-tables-integration.qmd): Export tables as images or PDFs
+- [AI Agent Integration](23-ai-agent-integration.qmd): Let an agent make PDFs through the MCP server
 
 All of the PDF options covered here are also available via the command-line interface, making it easy to integrate nokap into scripts and automation pipelines.

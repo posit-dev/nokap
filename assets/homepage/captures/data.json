@@ -3,7 +3,7 @@
   992,
   744
  ],
- "nokap": "0.1.1.dev47+g0273091da",
+ "nokap": "0.2.1.dev74+gb05016b13.d20261212",
  "chrome": "Chrome/158.0.8127.108",
  "transport": "pipe",
  "page": [
@@ -56,19 +56,19 @@
      "w": 920,
      "h": 158,
      "bytes": 19582,
-     "ms": 130.4
+     "ms": 95.1
     },
     "2": {
      "w": 1840,
      "h": 316,
      "bytes": 41916,
-     "ms": 152.3
+     "ms": 105.6
     },
     "3": {
      "w": 2760,
      "h": 474,
      "bytes": 63563,
-     "ms": 127.3
+     "ms": 114.2
     }
    }
   },
@@ -79,19 +79,19 @@
      "w": 952,
      "h": 190,
      "bytes": 21859,
-     "ms": 142.6
+     "ms": 121.1
     },
     "2": {
      "w": 1904,
      "h": 380,
      "bytes": 46816,
-     "ms": 157.0
+     "ms": 144.0
     },
     "3": {
      "w": 2856,
      "h": 570,
      "bytes": 72009,
-     "ms": 158.8
+     "ms": 148.2
     }
    }
   },
@@ -102,19 +102,19 @@
      "w": 296,
      "h": 158,
      "bytes": 8053,
-     "ms": 128.1
+     "ms": 95.8
     },
     "2": {
      "w": 592,
      "h": 316,
      "bytes": 17206,
-     "ms": 115.5
+     "ms": 102.2
     },
     "3": {
      "w": 888,
      "h": 474,
      "bytes": 26079,
-     "ms": 119.9
+     "ms": 102.8
     }
    }
   },
@@ -125,19 +125,19 @@
      "w": 328,
      "h": 190,
      "bytes": 9443,
-     "ms": 149.8
+     "ms": 89.0
     },
     "2": {
      "w": 656,
      "h": 380,
      "bytes": 20597,
-     "ms": 134.5
+     "ms": 104.0
     },
     "3": {
      "w": 984,
      "h": 570,
      "bytes": 31633,
-     "ms": 156.2
+     "ms": 108.0
     }
    }
   },
@@ -148,19 +148,19 @@
      "w": 920,
      "h": 313,
      "bytes": 27187,
-     "ms": 113.2
+     "ms": 121.4
     },
     "2": {
      "w": 1840,
      "h": 625,
      "bytes": 62675,
-     "ms": 131.6
+     "ms": 135.0
     },
     "3": {
      "w": 2760,
      "h": 938,
      "bytes": 102213,
-     "ms": 153.0
+     "ms": 137.9
     }
    }
   },
@@ -171,19 +171,19 @@
      "w": 952,
      "h": 345,
      "bytes": 29555,
-     "ms": 156.0
+     "ms": 90.2
     },
     "2": {
      "w": 1904,
      "h": 689,
      "bytes": 69155,
-     "ms": 163.1
+     "ms": 102.0
     },
     "3": {
      "w": 2856,
      "h": 1034,
      "bytes": 113131,
-     "ms": 165.2
+     "ms": 142.0
     }
    }
   },
@@ -194,19 +194,19 @@
      "w": 568,
      "h": 327,
      "bytes": 43861,
-     "ms": 122.8
+     "ms": 101.0
     },
     "2": {
      "w": 1137,
      "h": 654,
      "bytes": 99586,
-     "ms": 111.7
+     "ms": 115.1
     },
     "3": {
      "w": 1705,
      "h": 981,
      "bytes": 160206,
-     "ms": 129.1
+     "ms": 121.9
     }
    }
   },
@@ -217,19 +217,19 @@
      "w": 600,
      "h": 359,
      "bytes": 44455,
-     "ms": 159.3
+     "ms": 99.2
     },
     "2": {
      "w": 1201,
      "h": 718,
      "bytes": 101131,
-     "ms": 159.4
+     "ms": 99.6
     },
     "3": {
      "w": 1801,
      "h": 1077,
      "bytes": 162646,
-     "ms": 166.3
+     "ms": 141.1
     }
    }
   },
@@ -240,19 +240,19 @@
      "w": 920,
      "h": 491,
      "bytes": 47840,
-     "ms": 117.4
+     "ms": 132.6
     },
     "2": {
      "w": 1840,
      "h": 981,
      "bytes": 106975,
-     "ms": 136.2
+     "ms": 129.8
     },
     "3": {
      "w": 2760,
      "h": 1472,
      "bytes": 170274,
-     "ms": 191.8
+     "ms": 168.3
     }
    }
   },
@@ -263,19 +263,19 @@
      "w": 952,
      "h": 523,
      "bytes": 50920,
-     "ms": 116.7
+     "ms": 130.7
     },
     "2": {
      "w": 1904,
      "h": 1045,
      "bytes": 114628,
-     "ms": 137.3
+     "ms": 166.3
     },
     "3": {
      "w": 2856,
      "h": 1568,
      "bytes": 182435,
-     "ms": 187.5
+     "ms": 173.1
     }
    }
   }
@@ -343,7 +343,7 @@
    "w": 1157,
    "h": 674,
    "bytes": 100118,
-   "ms": 791.3
+   "ms": 661.9
   },
   "pdf": {
    "file": "gt-cars.pdf",
@@ -352,7 +352,7 @@
     433.92,
     252.96
    ],
-   "bytes": 121610
+   "bytes": 121514
   }
  },
  "pipe": {
@@ -365,16 +365,16 @@
     "params": {
      "url": "about:blank"
     },
-    "t": 0.8,
+    "t": 1.26,
     "bytes": 94
    },
    {
     "dir": "in",
     "id": 2,
     "result": {
-     "targetId": "49748EFB8C203D38E859D6E46AFC0793"
+     "targetId": "D1F705102EED766E2B4140B9C076D302"
     },
-    "t": 15.87,
+    "t": 18.31,
     "bytes": 70,
     "method": "Target.createTarget"
    },
@@ -383,10 +383,10 @@
     "id": 3,
     "method": "Target.attachToTarget",
     "params": {
-     "targetId": "49748EFB8C203D38E859D6E46AFC0793",
+     "targetId": "D1F705102EED766E2B4140B9C076D302",
      "flatten": true
     },
-    "t": 15.99,
+    "t": 18.37,
     "bytes": 139
    },
    {
@@ -394,24 +394,24 @@
     "method": "Target.attachedToTarget",
     "params": {
      "targetInfo": {
-      "targetId": "49748EFB8C203D38E859D6E46AFC0793",
+      "targetId": "D1F705102EED766E2B4140B9C076D302",
       "type": "page",
       "title": "about:blank",
       "url": "about:blank",
       "attached": true,
       "canAccessOpener": false,
-      "browserContextId": "5513E54B32E140F05FC62822498EF69B"
+      "browserContextId": "D05BAC2E4ACBDFA08236267AFDB3ED91"
      },
      "waitingForDebugger": false
     },
-    "t": 20.38,
+    "t": 25.35,
     "bytes": 354
    },
    {
     "dir": "in",
     "id": 3,
     "result": {},
-    "t": 20.45,
+    "t": 25.45,
     "bytes": 71,
     "method": "Target.attachToTarget"
    },
@@ -420,39 +420,117 @@
     "id": 4,
     "method": "Page.enable",
     "params": {},
-    "t": 20.51,
+    "t": 25.58,
     "bytes": 98
    },
    {
     "dir": "in",
     "id": 4,
     "result": {},
-    "t": 23.31,
+    "t": 27.89,
     "bytes": 73,
     "method": "Page.enable"
    },
    {
     "dir": "out",
     "id": 5,
-    "method": "DOM.enable",
-    "params": {},
-    "t": 23.36,
-    "bytes": 97
+    "method": "Page.setLifecycleEventsEnabled",
+    "params": {
+     "enabled": true
+    },
+    "t": 27.98,
+    "bytes": 132
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "7727965DBACEAFA5BA9E3ACCF20E16A8",
+     "name": "commit",
+     "timestamp": 467923.478293
+    },
+    "t": 30.28,
+    "bytes": 236
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "7727965DBACEAFA5BA9E3ACCF20E16A8",
+     "name": "DOMContentLoaded",
+     "timestamp": 467923.478332
+    },
+    "t": 30.41,
+    "bytes": 246
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "7727965DBACEAFA5BA9E3ACCF20E16A8",
+     "name": "load",
+     "timestamp": 467923.47883
+    },
+    "t": 30.44,
+    "bytes": 233
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "7727965DBACEAFA5BA9E3ACCF20E16A8",
+     "name": "networkAlmostIdle",
+     "timestamp": 467923.478752
+    },
+    "t": 30.47,
+    "bytes": 247
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "7727965DBACEAFA5BA9E3ACCF20E16A8",
+     "name": "networkIdle",
+     "timestamp": 467923.478752
+    },
+    "t": 30.5,
+    "bytes": 241
    },
    {
     "dir": "in",
     "id": 5,
     "result": {},
-    "t": 40.03,
+    "t": 30.52,
+    "bytes": 73,
+    "method": "Page.setLifecycleEventsEnabled"
+   },
+   {
+    "dir": "out",
+    "id": 6,
+    "method": "DOM.enable",
+    "params": {},
+    "t": 31.05,
+    "bytes": 97
+   },
+   {
+    "dir": "in",
+    "id": 6,
+    "result": {},
+    "t": 32.21,
     "bytes": 73,
     "method": "DOM.enable"
    },
    {
     "dir": "out",
-    "id": 6,
+    "id": 7,
     "method": "Runtime.enable",
     "params": {},
-    "t": 40.16,
+    "t": 32.28,
     "bytes": 101
    },
    {
@@ -463,28 +541,62 @@
       "id": 1,
       "origin": "://",
       "name": "",
-      "uniqueId": "-1975306888234361811.-7161126514251235568",
+      "uniqueId": "-8503388583468674184.-7563942466100610528",
       "auxData": {
        "isDefault": true,
        "type": "default",
-       "frameId": "49748EFB8C203D38E859D6E46AFC0793"
+       "frameId": "D1F705102EED766E2B4140B9C076D302"
       }
      }
     },
-    "t": 41.23,
+    "t": 32.5,
     "bytes": 313
    },
    {
     "dir": "in",
-    "id": 6,
+    "id": 7,
     "result": {},
-    "t": 41.28,
+    "t": 32.53,
     "bytes": 73,
     "method": "Runtime.enable"
    },
    {
     "dir": "out",
-    "id": 7,
+    "id": 8,
+    "method": "Network.enable",
+    "params": {},
+    "t": 32.55,
+    "bytes": 101
+   },
+   {
+    "dir": "in",
+    "id": 8,
+    "result": {},
+    "t": 32.69,
+    "bytes": 73,
+    "method": "Network.enable"
+   },
+   {
+    "dir": "out",
+    "id": 9,
+    "method": "Emulation.setFocusEmulationEnabled",
+    "params": {
+     "enabled": true
+    },
+    "t": 32.79,
+    "bytes": 136
+   },
+   {
+    "dir": "in",
+    "id": 9,
+    "result": {},
+    "t": 33.89,
+    "bytes": 73,
+    "method": "Emulation.setFocusEmulationEnabled"
+   },
+   {
+    "dir": "out",
+    "id": 10,
     "method": "Emulation.setDeviceMetricsOverride",
     "params": {
      "width": 992,
@@ -492,79 +604,188 @@
      "deviceScaleFactor": 1.0,
      "mobile": false
     },
-    "t": 41.31,
+    "t": 33.94,
     "bytes": 191
    },
    {
     "dir": "event",
     "method": "Page.frameResized",
     "params": {},
-    "t": 42.36,
+    "t": 34.33,
     "bytes": 95
    },
    {
     "dir": "in",
-    "id": 7,
+    "id": 10,
     "result": {},
-    "t": 42.37,
-    "bytes": 73,
+    "t": 34.35,
+    "bytes": 74,
     "method": "Emulation.setDeviceMetricsOverride"
    },
    {
     "dir": "out",
-    "id": 8,
+    "id": 11,
+    "method": "Emulation.setEmulatedMedia",
+    "params": {
+     "media": "",
+     "features": [
+      {
+       "name": "prefers-color-scheme",
+       "value": "light"
+      },
+      {
+       "name": "prefers-reduced-motion",
+       "value": "no-preference"
+      }
+     ]
+    },
+    "t": 34.39,
+    "bytes": 252
+   },
+   {
+    "dir": "in",
+    "id": 11,
+    "result": {},
+    "t": 34.54,
+    "bytes": 74,
+    "method": "Emulation.setEmulatedMedia"
+   },
+   {
+    "dir": "out",
+    "id": 12,
     "method": "Page.navigate",
     "params": {
      "url": "file:///…/report.html"
     },
-    "t": 42.43,
+    "t": 34.57,
     "bytes": 186
    },
    {
     "dir": "event",
     "method": "Page.frameStartedNavigating",
     "params": {
-     "frameId": "49748EFB8C203D38E859D6E46AFC0793",
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
      "url": "file:///…/report.html",
-     "loaderId": "28005A4ECE3D4432022667FE928132F7",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
      "navigationType": "differentDocument"
     },
-    "t": 43.15,
+    "t": 35.44,
     "bytes": 325
    },
    {
     "dir": "event",
     "method": "Page.frameStartedLoading",
     "params": {
-     "frameId": "49748EFB8C203D38E859D6E46AFC0793"
+     "frameId": "D1F705102EED766E2B4140B9C076D302"
     },
-    "t": 43.32,
+    "t": 35.59,
     "bytes": 147
    },
    {
+    "dir": "event",
+    "method": "Network.requestWillBeSent",
+    "params": {
+     "requestId": "9ABC52C0CE62A888D16F521026D059A1",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
+     "documentURL": "file:///…/report.html",
+     "request": {
+      "url": "file:///…/report.html",
+      "method": "GET",
+      "headers": {
+       "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+       "sec-ch-ua-mobile": "?0",
+       "sec-ch-ua-platform": "\"macOS\""
+      },
+      "mixedContentType": "none",
+      "initialPriority": "VeryHigh",
+      "referrerPolicy": "strict-origin-when-cross-origin",
+      "isSameSite": true
+     },
+     "timestamp": 467923.502894,
+     "wallTime": 1797208072.243878,
+     "initiator": {
+      "type": "other"
+     },
+     "redirectHasExtraInfo": false,
+     "type": "Document",
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "hasUserGesture": false
+    },
+    "t": 36.03,
+    "bytes": 926
+   },
+   {
+    "dir": "event",
+    "method": "Network.responseReceived",
+    "params": {
+     "requestId": "9ABC52C0CE62A888D16F521026D059A1",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
+     "timestamp": 467923.506472,
+     "type": "Document",
+     "response": {
+      "url": "file:///…/report.html",
+      "status": 200,
+      "statusText": "OK",
+      "headers": {
+       "Content-Type": "text/html",
+       "Last-Modified": "Mon, 14 Dec 2026 00:27:39 GMT"
+      },
+      "mimeType": "text/html",
+      "charset": "",
+      "connectionReused": false,
+      "connectionId": 0,
+      "remoteIPAddress": "",
+      "remotePort": 0,
+      "fromDiskCache": false,
+      "fromServiceWorker": false,
+      "fromPrefetchCache": false,
+      "encodedDataLength": -1,
+      "protocol": "file",
+      "alternateProtocolUsage": "alternativeJobWonWithoutRace",
+      "securityState": "secure"
+     },
+     "hasExtraInfo": false,
+     "frameId": "D1F705102EED766E2B4140B9C076D302"
+    },
+    "t": 39.64,
+    "bytes": 880
+   },
+   {
     "dir": "in",
-    "id": 8,
+    "id": 12,
     "result": {
-     "frameId": "49748EFB8C203D38E859D6E46AFC0793",
-     "loaderId": "28005A4ECE3D4432022667FE928132F7",
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
      "isDownload": false
     },
-    "t": 47.42,
-    "bytes": 187,
+    "t": 39.83,
+    "bytes": 188,
     "method": "Page.navigate"
    },
    {
     "dir": "event",
     "method": "Runtime.executionContextsCleared",
     "params": {},
-    "t": 47.95,
+    "t": 40.09,
     "bytes": 110
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
+     "name": "init",
+     "timestamp": 467923.507591
+    },
+    "t": 40.68,
+    "bytes": 234
    },
    {
     "dir": "event",
     "method": "Runtime.executionContextsCleared",
     "params": {},
-    "t": 48.83,
+    "t": 40.79,
     "bytes": 110
    },
    {
@@ -572,8 +793,8 @@
     "method": "Page.frameNavigated",
     "params": {
      "frame": {
-      "id": "49748EFB8C203D38E859D6E46AFC0793",
-      "loaderId": "28005A4ECE3D4432022667FE928132F7",
+      "id": "D1F705102EED766E2B4140B9C076D302",
+      "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
       "url": "file:///…/report.html",
       "domainAndRegistry": "",
       "securityOrigin": "file://",
@@ -590,14 +811,21 @@
      },
      "type": "Navigation"
     },
-    "t": 48.87,
+    "t": 40.81,
     "bytes": 580
+   },
+   {
+    "dir": "event",
+    "method": "Network.policyUpdated",
+    "params": {},
+    "t": 41.75,
+    "bytes": 99
    },
    {
     "dir": "event",
     "method": "DOM.documentUpdated",
     "params": {},
-    "t": 51.63,
+    "t": 43.53,
     "bytes": 97
    },
    {
@@ -608,94 +836,142 @@
       "id": 2,
       "origin": "file://",
       "name": "",
-      "uniqueId": "7943770122884365985.-5673926076787037492",
+      "uniqueId": "3909635324017683143.2873168504639797623",
       "auxData": {
        "isDefault": true,
        "type": "default",
-       "frameId": "49748EFB8C203D38E859D6E46AFC0793"
+       "frameId": "D1F705102EED766E2B4140B9C076D302"
       }
      }
     },
-    "t": 51.7,
-    "bytes": 316
+    "t": 43.58,
+    "bytes": 315
+   },
+   {
+    "dir": "event",
+    "method": "Network.dataReceived",
+    "params": {
+     "requestId": "9ABC52C0CE62A888D16F521026D059A1",
+     "timestamp": 467923.508424,
+     "dataLength": 19768,
+     "encodedDataLength": 0
+    },
+    "t": 43.64,
+    "bytes": 218
+   },
+   {
+    "dir": "event",
+    "method": "Network.loadingFinished",
+    "params": {
+     "requestId": "9ABC52C0CE62A888D16F521026D059A1",
+     "timestamp": 467923.503904,
+     "encodedDataLength": 19768,
+     "encodedBodyLength": 19768
+    },
+    "t": 43.67,
+    "bytes": 232
    },
    {
     "dir": "event",
     "method": "DOM.documentUpdated",
     "params": {},
-    "t": 51.77,
+    "t": 43.71,
     "bytes": 97
    },
    {
     "dir": "event",
     "method": "Page.domContentEventFired",
     "params": {
-     "timestamp": 328926.533139
+     "timestamp": 467923.509333
     },
-    "t": 51.78,
+    "t": 43.72,
     "bytes": 129
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
+     "name": "DOMContentLoaded",
+     "timestamp": 467923.509333
+    },
+    "t": 43.73,
+    "bytes": 246
    },
    {
     "dir": "event",
     "method": "Page.loadEventFired",
     "params": {
-     "timestamp": 328926.533829
+     "timestamp": 467923.509994
     },
-    "t": 58.51,
+    "t": 43.76,
     "bytes": 123
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
+     "name": "load",
+     "timestamp": 467923.509994
+    },
+    "t": 43.77,
+    "bytes": 234
+   },
+   {
+    "dir": "out",
+    "id": 13,
+    "method": "Runtime.evaluate",
+    "params": {
+     "expression": "\n(async (ms) => {\n    const frame = () => new Promise(resolv…ailed)]};\n})(29990)\n",
+     "returnByValue": true,
+     "awaitPromise": true
+    },
+    "t": 43.88,
+    "bytes": 894
    },
    {
     "dir": "event",
     "method": "Page.frameStoppedLoading",
     "params": {
-     "frameId": "49748EFB8C203D38E859D6E46AFC0793"
+     "frameId": "D1F705102EED766E2B4140B9C076D302"
     },
-    "t": 59.38,
+    "t": 52.38,
     "bytes": 147
    },
    {
-    "dir": "out",
-    "id": 9,
-    "method": "Runtime.evaluate",
-    "params": {
-     "expression": "\n        (() => {\n            const el = document.querySelec…       })()\n        ",
-     "returnByValue": true
-    },
-    "t": 104.45,
-    "bytes": 500
-   },
-   {
     "dir": "in",
-    "id": 9,
+    "id": 13,
     "result": {
      "result": {
       "type": "object",
       "value": {
-       "x": 36,
-       "y": 286,
-       "width": 920,
-       "height": 312.640625
+       "fontsReady": true,
+       "failed": []
       }
      }
     },
-    "t": 105.11,
-    "bytes": 167,
+    "t": 54.99,
+    "bytes": 147,
     "method": "Runtime.evaluate"
    },
    {
     "dir": "out",
-    "id": 10,
+    "id": 14,
     "method": "Runtime.evaluate",
     "params": {
      "expression": "\n        (() => {\n            const el = document.querySelec…       })()\n        ",
-     "returnByValue": true
+     "returnByValue": true,
+     "awaitPromise": false
     },
-    "t": 105.18,
-    "bytes": 500
+    "t": 57.01,
+    "bytes": 523
    },
    {
     "dir": "in",
-    "id": 10,
+    "id": 14,
     "result": {
      "result": {
       "type": "object",
@@ -707,13 +983,43 @@
       }
      }
     },
-    "t": 105.36,
+    "t": 58.74,
     "bytes": 168,
     "method": "Runtime.evaluate"
    },
    {
     "dir": "out",
-    "id": 11,
+    "id": 15,
+    "method": "Runtime.evaluate",
+    "params": {
+     "expression": "\n        (() => {\n            const el = document.querySelec…       })()\n        ",
+     "returnByValue": true,
+     "awaitPromise": false
+    },
+    "t": 58.87,
+    "bytes": 523
+   },
+   {
+    "dir": "in",
+    "id": 15,
+    "result": {
+     "result": {
+      "type": "object",
+      "value": {
+       "x": 36,
+       "y": 286,
+       "width": 920,
+       "height": 312.640625
+      }
+     }
+    },
+    "t": 59.29,
+    "bytes": 168,
+    "method": "Runtime.evaluate"
+   },
+   {
+    "dir": "out",
+    "id": 16,
     "method": "Page.captureScreenshot",
     "params": {
      "format": "png",
@@ -726,58 +1032,160 @@
       "scale": 1.0
      }
     },
-    "t": 105.4,
+    "t": 59.38,
     "bytes": 234
    },
    {
     "dir": "event",
     "method": "Page.frameResized",
     "params": {},
-    "t": 106.54,
+    "t": 60.63,
     "bytes": 95
    },
    {
     "dir": "event",
     "method": "Page.frameResized",
     "params": {},
-    "t": 106.65,
+    "t": 60.68,
     "bytes": 95
    },
    {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
+     "name": "firstMeaningfulPaintCandidate",
+     "timestamp": 467923.540873
+    },
+    "t": 89.22,
+    "bytes": 259
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
+     "name": "firstContentfulPaint",
+     "timestamp": 467923.540873
+    },
+    "t": 89.32,
+    "bytes": 250
+   },
+   {
+    "dir": "event",
+    "method": "Page.lifecycleEvent",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302",
+     "loaderId": "9ABC52C0CE62A888D16F521026D059A1",
+     "name": "firstPaint",
+     "timestamp": 467923.540873
+    },
+    "t": 89.36,
+    "bytes": 240
+   },
+   {
     "dir": "in",
-    "id": 11,
+    "id": 16,
     "result": {
      "data": "<26.6 KB of base64 PNG>"
     },
-    "t": 141.28,
+    "t": 112.21,
     "bytes": 36336,
     "method": "Page.captureScreenshot"
    },
    {
     "dir": "out",
-    "id": 12,
+    "id": 17,
+    "method": "Page.createIsolatedWorld",
+    "params": {
+     "frameId": "D1F705102EED766E2B4140B9C076D302"
+    },
+    "t": 112.57,
+    "bytes": 156
+   },
+   {
+    "dir": "event",
+    "method": "Runtime.executionContextCreated",
+    "params": {
+     "context": {
+      "id": 3,
+      "origin": "file://",
+      "name": "",
+      "uniqueId": "-2919577877287306441.7692112472659682748",
+      "auxData": {
+       "isDefault": false,
+       "type": "isolated",
+       "frameId": "D1F705102EED766E2B4140B9C076D302"
+      }
+     }
+    },
+    "t": 113.18,
+    "bytes": 318
+   },
+   {
+    "dir": "in",
+    "id": 17,
+    "result": {
+     "executionContextId": 3
+    },
+    "t": 113.22,
+    "bytes": 97,
+    "method": "Page.createIsolatedWorld"
+   },
+   {
+    "dir": "out",
+    "id": 18,
+    "method": "Runtime.evaluate",
+    "params": {
+     "expression": "\n(async (data, type, tolerance) => {\n    const bytes = Uint8…=\", \"image/png\", 0)\n",
+     "returnByValue": true,
+     "awaitPromise": true,
+     "contextId": 3
+    },
+    "t": 113.25,
+    "bytes": 37857
+   },
+   {
+    "dir": "in",
+    "id": 18,
+    "result": {
+     "result": {
+      "type": "object",
+      "subtype": "null",
+      "value": null
+     }
+    },
+    "t": 117.06,
+    "bytes": 136,
+    "method": "Runtime.evaluate"
+   },
+   {
+    "dir": "out",
+    "id": 19,
     "method": "Target.closeTarget",
     "params": {
-     "targetId": "49748EFB8C203D38E859D6E46AFC0793"
+     "targetId": "D1F705102EED766E2B4140B9C076D302"
     },
-    "t": 141.78,
+    "t": 117.13,
     "bytes": 119
    },
    {
     "dir": "in",
-    "id": 12,
+    "id": 19,
     "result": {
      "success": true
     },
-    "t": 142.0,
+    "t": 117.21,
     "bytes": 40,
     "method": "Target.closeTarget"
    }
   ],
-  "ms": 142.1,
-  "bytes": 42723,
-  "commands": 11,
-  "events": 16,
+  "ms": 117.9,
+  "bytes": 88311,
+  "commands": 18,
+  "events": 33,
   "capture": {
    "w": 920,
    "h": 313,
@@ -788,65 +1196,83 @@
   "runs": 12,
   "chrome": "Google Chrome",
   "renderer": {
-   "median": 165.1,
+   "median": 122.7,
    "times": [
-    136.7,
-    113.1,
-    152.2,
-    149.4,
-    171.4,
-    164.5,
-    163.9,
-    166.1,
-    166.8,
-    166.5,
-    167.0,
-    165.7
+    126.4,
+    133.0,
+    113.8,
+    119.1,
+    115.7,
+    115.4,
+    153.5,
+    145.5,
+    133.8,
+    117.8,
+    115.8,
+    133.8
    ],
-   "startup": 304.0
+   "startup": 299.2
   },
   "fresh": {
-   "median": 561.4,
+   "median": 538.9,
    "times": [
-    564.7,
-    552.9,
-    563.0,
-    553.5,
+    587.8,
+    569.7,
     562.5,
-    640.6,
-    541.3,
-    553.8,
-    553.2,
-    560.2,
-    567.8,
-    665.6
+    545.2,
+    529.0,
+    529.5,
+    540.8,
+    536.9,
+    525.8,
+    522.2,
+    557.9,
+    535.8
    ]
   },
   "chrome_cli": {
-   "median": 464.8,
+   "median": 484.1,
    "times": [
-    499.3,
-    469.6,
-    454.7,
-    464.0,
-    465.5,
-    467.7,
+    459.6,
     543.3,
-    508.4,
-    454.3,
-    435.1,
-    441.8,
-    452.6
+    508.5,
+    470.5,
+    510.7,
+    477.2,
+    482.4,
+    537.5,
+    485.8,
+    463.1,
+    491.7,
+    462.3
    ]
   }
  },
  "cli": {
-  "doctor": "nokap doctor\n========================================\nnokap version: 0.1.1.dev47+g0273091da\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\n1. Finding Chrome... OK (0ms)\n   Path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\n   Type: full browser\n2. Launching headless Chrome... OK (306ms)\n   Transport: pipe\n3. Test capture (HTML → PNG)... OK (241ms, 8.6 KB)\n4. Test capture (HTML → element PDF)... OK (528ms, 7.2 KB)\n\nAll checks passed.\n",
-  "info": "nokap version: 0.1.1.dev47+g0273091da\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\nBrowser found: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\nBrowser type: full browser\nBrowser version: Google Chrome 158.0.8127.108\n",
+  "json": {
+   "schema": 1,
+   "status": "success",
+   "format": "png",
+   "mime_type": "image/png",
+   "width": 1840,
+   "height": 625,
+   "bytes": 62675,
+   "url": "file:///…/report.html",
+   "path": "chart.png",
+   "timing": {
+    "launch": 0.357,
+    "navigate": 0.011,
+    "wait": 0.216,
+    "capture": 0.078
+   },
+   "diagnostics": []
+  },
+  "doctor": "nokap doctor\n========================================\nnokap version: 0.2.1.dev74+gb05016b13.d20261212\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\n1. Finding Chrome... OK (0ms)\n   Path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\n   Type: full browser\n2. Launching headless Chrome... OK (310ms)\n   Transport: pipe\n3. Test capture (HTML → PNG)... OK (117ms, 8.6 KB)\n4. Test capture (HTML → element PDF)... OK (75ms, 7.1 KB)\n\nAll checks passed.\n",
+  "info": "nokap version: 0.2.1.dev74+gb05016b13.d20261212\nPython: 3.13.12\nPlatform: macos (macOS-26.7.3-arm64-arm-64bit-Mach-O)\n\nBrowser found: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\nBrowser type: full browser\nBrowser version: Google Chrome 158.0.8127.108\n",
   "batch": "  [1/4] report.html → out/kpis.png ... OK\n  [2/4] report.html → out/chart.webp ... OK\n  [3/4] report.html → out/cars.pdf ... OK\n  [4/4] (html string) → out/hello.png ... OK\n\nDone: 4/4 succeeded.\n",
-  "batch_ms": 2021,
+  "batch_ms": 1853,
   "webshot": "chart.png\n",
-  "webshot_ms": 940,
+  "webshot_ms": 929,
   "manifest": [
    {
     "url": "report.html",
@@ -875,7 +1301,7 @@
   "tools": [
    {
     "name": "screenshot_url",
-    "description": "Capture a screenshot of a web page or local HTML file. Returns the screenshot as a base64-encoded image and saves it to disk. Supports targeting specific elements via CSS selectors, viewport configuration, and zoom for high-DPI output.",
+    "description": "Capture a screenshot of a web page or local HTML file, and save it to `file`. Returns a JSON summary (the file's path and full size, the time taken, and any problems noticed on the page), then the image to look at, scaled down to max_size if bigger. Supports targeting specific elements via CSS selectors, viewport configuration, and zoom for high-DPI output.",
     "params": [
      "url",
      "file",
@@ -884,12 +1310,22 @@
      "vheight",
      "zoom",
      "expand",
-     "delay"
+     "delay",
+     "wait_for",
+     "wait_until",
+     "wait_js",
+     "timeout",
+     "color_scheme",
+     "reduced_motion",
+     "media",
+     "background",
+     "block_network",
+     "max_size"
     ]
    },
    {
     "name": "screenshot_html",
-    "description": "Capture a screenshot from a raw HTML string. Renders the HTML in a headless browser and captures the result. Ideal for converting generated HTML (from Great Tables, Plotly, custom templates) to images. Returns the file path of the saved image.",
+    "description": "Capture a screenshot from a raw HTML string. Renders the HTML in a headless browser and captures the result. Ideal for converting generated HTML (from Great Tables, Plotly, custom templates) to images. Saves the image to `file`, and returns a JSON summary (the file's path and full size, the time taken, and any problems noticed), then the image to look at, scaled down to max_size if bigger.",
     "params": [
      "html",
      "file",
@@ -898,12 +1334,23 @@
      "vheight",
      "zoom",
      "expand",
-     "delay"
+     "delay",
+     "base_url",
+     "wait_for",
+     "wait_until",
+     "wait_js",
+     "timeout",
+     "color_scheme",
+     "reduced_motion",
+     "media",
+     "background",
+     "block_network",
+     "max_size"
     ]
    },
    {
     "name": "generate_pdf",
-    "description": "Generate a PDF from a URL, local file, or raw HTML string. Supports full-page PDFs with standard paper sizes and element-bounded PDFs sized exactly to a selected element. Element-bounded PDFs preserve selectable text.",
+    "description": "Generate a PDF from a URL, local file, or raw HTML string. Supports full-page PDFs with standard paper sizes and element-bounded PDFs sized exactly to a selected element. Element-bounded PDFs preserve selectable text. Saves the PDF to `file`, and returns a JSON summary, the PDF itself, and a preview image of its first page (or the element) to look at, drawn by Chrome with the page's print styles (or those of `media`).",
     "params": [
      "source",
      "file",
@@ -914,7 +1361,18 @@
      "print_background",
      "expand",
      "vwidth",
-     "delay"
+     "delay",
+     "base_url",
+     "wait_for",
+     "wait_until",
+     "wait_js",
+     "timeout",
+     "color_scheme",
+     "reduced_motion",
+     "media",
+     "background",
+     "block_network",
+     "max_size"
     ]
    },
    {
@@ -940,13 +1398,37 @@
    },
    "reply": {
     "status": "success",
-    "file": "hello.png",
-    "selector": "h1",
-    "dimensions": "992x744",
-    "zoom": 2
+    "format": "png",
+    "mime_type": "image/png",
+    "width": 1856,
+    "height": 112,
+    "bytes": 11393,
+    "url": null,
+    "path": "hello.png",
+    "timing": {
+     "launch": 0.127,
+     "navigate": 0.011,
+     "wait": 0.215,
+     "capture": 0.051,
+     "inline": 0.043
+    },
+    "diagnostics": [],
+    "image": {
+     "format": "png",
+     "width": 1568,
+     "height": 95
+    },
+    "note": "The image shown is scaled down to 1568x95; the file has the full 1856x112."
    }
+  },
+  "image": {
+   "file": "mcp-hello.png",
+   "mime_type": "image/png",
+   "w": 1568,
+   "h": 95,
+   "bytes": 9704
   }
  },
- "tests": 220,
- "made": "2026-12-11"
+ "tests": 579,
+ "made": "2026-12-13"
 }
