@@ -11,7 +11,8 @@ Along with those files, `data.json` records:
 - the CDP messages a single capture sends and receives over Chrome's pipe;
 - timings: one Renderer reused, a new Renderer per capture, and `chrome --headless
   --screenshot` per capture; and
-- what `nokap doctor`, `nokap batch` and the MCP server's tools say.
+- what `nokap doctor`, `nokap batch` and `nokap --json webshot` print, and the MCP server's
+  tools, with one call's JSON and the image it returns.
 
 The docs build only reads these files (it doesn't run Chrome). Run this again after changing
 anything nokap does (it needs Chrome, Great Tables and Pillow, and Poppler's `pdftoppm` to draw the
@@ -23,6 +24,7 @@ PDFs' first pages):
 from __future__ import annotations
 
 import asyncio
+import base64
 import html
 import json
 import math
@@ -397,6 +399,7 @@ def nokap_cli(*args: str, cwd: Path | None = None) -> str:
 
 def mcp_info() -> dict[str, Any]:
     from nokap import mcp
+    from nokap._policy import Policy
 
     tools = asyncio.run(mcp.list_tools())
     prompts = asyncio.run(mcp.list_prompts())
@@ -404,16 +407,21 @@ def mcp_info() -> dict[str, Any]:
     tmp = Path(tempfile.mkdtemp(prefix="nk-mcp-"))
     try:
         call = {"html": "<h1 style='font:700 48px system-ui;margin:24px'>Hello from an agent</h1>", "file": str(tmp / "hello.png"), "selector": "h1", "zoom": 2}
-        reply = mcp._handle_screenshot_html(call)[0].text
-        reply = json.loads(reply)
-        reply["file"] = "hello.png"
+        # The result's JSON, then the image the model sees
+        text, image = mcp._handle_screenshot_html(call, Policy())
+        reply = json.loads(text.text)
+        reply["path"] = "hello.png"
+        reply["timing"] = {step: round(seconds, 3) for step, seconds in reply["timing"].items()}
+        (OUT / "mcp-hello.png").write_bytes(base64.b64decode(image.data))
     finally:
+        mcp._close_renderer()
         shutil.rmtree(tmp, ignore_errors=True)
     return {
         "tools": [{"name": t.name, "description": t.description.strip().split("\n\n")[0], "params": list((t.inputSchema or {}).get("properties", {}))} for t in tools],
         "prompts": [p.name for p in prompts],
         "resources": [str(r.uri) for r in resources],
         "call": {"tool": "screenshot_html", "arguments": {**call, "file": "hello.png"}, "reply": reply},
+        "image": {"file": "mcp-hello.png", "mime_type": image.mimeType, **image_info(OUT / "mcp-hello.png")},
     }
 
 
@@ -521,7 +529,13 @@ def main() -> None:
         t = time.perf_counter()
         shot = nokap_cli("webshot", "report.html", "chart.png", "--selector", "#chart", "--zoom", "2", cwd=work)
         shot_ms = (time.perf_counter() - t) * 1000
+        # The same, as JSON for a script (the path is relative and the times rounded, to fit)
+        shot_json = json.loads(nokap_cli("--json", "webshot", "report.html", "chart.png", "--selector", "#chart", "--zoom", "2", cwd=work))
+        shot_json["url"] = "file:///…/report.html"
+        shot_json["path"] = "chart.png"
+        shot_json["timing"] = {step: round(seconds, 3) for step, seconds in shot_json["timing"].items()}
         data["cli"] = {
+            "json": shot_json,
             "doctor": nokap_cli("doctor"),
             "info": nokap_cli("info"),
             "batch": batch,
