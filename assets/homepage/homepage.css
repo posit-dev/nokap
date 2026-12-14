@@ -1728,6 +1728,30 @@ body.quarto-dark.gd-homepage :is(#quarto-content, main.content, #quarto-document
   color: var(--nk-reply);
 }
 
+/* The image part of the result, as the model gets it */
+.nk-rpc-image {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 1.4rem 0.6rem 0.55rem;
+}
+
+.nk-rpc-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--nk-border);
+}
+
+.nk-rpc-note {
+  color: var(--nk-muted);
+  font-family: var(--nk-mono);
+  font-size: 0.64rem;
+  text-align: center;
+}
+
 .nk-mcp-foot {
   display: flex;
   flex-wrap: wrap;
