@@ -269,11 +269,14 @@ The architecture:
 | **Wait conditions** | Wait for a selector, a JavaScript expression or an idle network |
 | **Diagnostics** | Script errors, failed requests, missing fonts and blank images, with `strict=True` to fail on them |
 | **Zoom/scale** | Produce retina-quality (2×, 3×) images |
+| **Size limits** | `max_size` and `max_pixels` have Chrome draw a big capture smaller, so it stays sharp |
 | **Expand/padding** | Add whitespace around captured elements |
 | **Local HTML** | Render HTML strings or local `.html` files, with relative paths resolved against a `base_url` |
 | **Emulation** | Dark or light color scheme, reduced motion, print or screen styles, and a transparent or colored background |
 | **Untrusted pages** | `block_network=True` or `allow_urls=[...]` limit what a page loads; the MCP server also limits local files to the client's roots and blocks cloud metadata addresses |
 | **CLI for scripts** | JSON output with `--json`, HTML from stdin and images to stdout |
+| **MCP server** | Capture tools return the image itself, model-sized, with the diagnostics, from a browser kept warm between calls |
+| **Remote browsers** | `Renderer(cdp_url=...)` captures in a browser that's already running, perhaps in another container |
 | **Viewport control** | Set width/height for responsive layouts |
 | **Custom User-Agent** | Override the browser UA string |
 | **Auto-cleanup** | Chrome process managed via `atexit` |
