@@ -145,10 +145,24 @@ class TestWaitFor:
         with pytest.raises(ValueError, match="isn't a valid CSS selector"):
             nokap.capture(html="<p>x</p>", wait_for="#[")
 
-    def test_follows_a_navigation(self, server: str) -> None:
+    @pytest.mark.parametrize(
+        "go",
+        [
+            'setTimeout(() => location = "{}/fetch.html", 100)',
+            # Before it has loaded, so its own load event never comes
+            'location = "{}/fetch.html"',
+        ],
+    )
+    @pytest.mark.parametrize("wait_until", ["load", "domcontentloaded"])
+    def test_follows_a_navigation(self, server: str, go: str, wait_until: str) -> None:
         # The page goes to another, which has the element
-        html = f'<script>setTimeout(() => location = "{server}/fetch.html", 100)'
-        cap = nokap.capture(html=html + "</script>", wait_for="#box", timeout=10)
+        html = f"<script>{go.format(server)}</script>"
+        cap = nokap.capture(
+            html=html,
+            wait_for="#box",
+            wait_until=wait_until,  # type: ignore[arg-type]
+            timeout=10,
+        )
         assert cap.width > 0
 
 

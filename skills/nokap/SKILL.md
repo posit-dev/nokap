@@ -45,6 +45,7 @@ browser binary, or you can set `CHROME_PATH`.
 | CLI region as JPEG | `nokap webshot URL out.jpg --cliprect 0,0,800,400 --quality 80` |
 | CLI with pipes | `cat page.html \| nokap from-html - - > out.png` |
 | CLI result as JSON | `nokap --json webshot URL out.png` |
+| HTML you don't trust | `nokap.from_html(html_str, "out.png", block_network=True)` |
 | Check Chrome availability | `nokap doctor` or `nokap info` |
 
 ## Core API
@@ -76,6 +77,8 @@ Key parameters:
 - `reduced_motion`: Match `prefers-reduced-motion: reduce`
 - `media`: `"screen"` or `"print"`, the CSS media type (a PDF uses print styles unless this is `"screen"`)
 - `background`: A CSS color for the page's default background, or `"transparent"` (PNG, WebP); the page's own background still wins
+- `block_network`: Fail every request the page makes (network or local files) except `data:` and `blob:` URLs; the page itself still loads
+- `allow_urls`: Glob patterns for what may load (everything else is blocked): a host (`"example.com"`, `"*.example.com"`, `"localhost:8000"`) or, with `://`, a whole URL
 - `renderer`: Borrow an existing `Renderer` without closing it
 
 Returns the absolute path of the file it wrote.
@@ -119,11 +122,12 @@ Close the shared default renderer used by module calls without `renderer=`. Expl
 10. Chrome must be installed separately: nokap does not bundle a browser.
 11. Set `CHROME_PATH` environment variable if Chrome is not in a standard location.
 12. For CLI output a program can read, pass `--json` (before or after the command). Each command prints one JSON object with `"schema": 1` and a `"status"`; an error is `{"status": "error", "error": {"type", "message", "hint"}}` with a non-zero exit. `batch --json` prints one line per job, then a summary line.
-13. In the CLI, an output of `-` writes the image to stdout (`--format` picks the type, default PNG), and `from-html -` reads HTML from stdin. Relative paths resolve against the HTML file's directory, or the current directory for stdin; `--base-url` overrides either.
+13. `block_network` and `allow_urls` limit what the page loads, its frames included, but not WebSockets or shared workers' requests, and they don't stop its scripts running. A blocked request is a `"blocked"` diagnostic; a blocked page raises `BlockedError`. The MCP server always limits local files (pages and outputs) to the client's roots, or its working directory, and blocks cloud metadata addresses; `nokap-mcp --allow-files PATH --allow-url GLOB --block-network` changes that.
+14. In the CLI, an output of `-` writes the image to stdout (`--format` picks the type, default PNG), and `from-html -` reads HTML from stdin. Relative paths resolve against the HTML file's directory, or the current directory for stdin; `--base-url` overrides either.
 
 ## Diagnostics
 
-Every capture records problems that don't stop it but may spoil it, as `Diagnostic(kind, severity, message, hint, url, line)` in `Capture.diagnostics` (and `to_dict()`). Kinds: `"exception"` (uncaught JS error), `"request"` (failed request or 4xx/5xx), `"blank"` (every pixel is the page background), `"selector"` (zero-size element with `expand`), `"console"` (warn/error/assert), `"font"` (web font didn't load), `"limit"` (more than 50). Exceptions, failed requests for the page or its own resources, blank images and zero-size elements are `"error"`; the rest are `"warning"`. Each is also logged at WARNING on the `nokap` logger, and the CLI prints them as `Warning:` lines on stderr.
+Every capture records problems that don't stop it but may spoil it, as `Diagnostic(kind, severity, message, hint, url, line)` in `Capture.diagnostics` (and `to_dict()`). Kinds: `"exception"` (uncaught JS error), `"request"` (failed request or 4xx/5xx), `"blank"` (every pixel is the page background), `"selector"` (zero-size element with `expand`), `"console"` (warn/error/assert), `"font"` (web font didn't load), `"blocked"` (stopped by `block_network`, `allow_urls` or the MCP server's limits), `"limit"` (more than 50). Exceptions, failed requests for the page or its own resources, blank images and zero-size elements are `"error"`; the rest are `"warning"`. Each is also logged at WARNING on the `nokap` logger, and the CLI prints them as `Warning:` lines on stderr.
 
 ## Error Handling
 
@@ -140,6 +144,8 @@ except nokap.PageLoadTimeout as e:
     print(f"Timed out waiting for {e.condition}")
 except nokap.CaptureProblemError as e:  # Only with strict=True
     print(e.diagnostics)
+except nokap.BlockedError as e:  # The page itself isn't allowed
+    print(e.target, e.reason)
 except nokap.ChromeNotFoundError:
     print("Install Chrome first")
 except nokap.NokapError as e:

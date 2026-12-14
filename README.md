@@ -122,6 +122,8 @@ nokap.webshot(
     reduced_motion=False,  # Match prefers-reduced-motion: reduce
     media=None,         # "screen" or "print" (a PDF uses print by default)
     background=None,    # Default background color, or "transparent"
+    block_network=False,  # Block every request but data: and blob: URLs
+    allow_urls=None,    # Or allow only these glob patterns (hosts or URLs)
     renderer=None,      # Use an existing Renderer
     strict=False,       # Raise CaptureProblemError if the capture looks wrong
     page_size="letter", # PDF only: paper size
@@ -270,6 +272,7 @@ The architecture:
 | **Expand/padding** | Add whitespace around captured elements |
 | **Local HTML** | Render HTML strings or local `.html` files, with relative paths resolved against a `base_url` |
 | **Emulation** | Dark or light color scheme, reduced motion, print or screen styles, and a transparent or colored background |
+| **Untrusted pages** | `block_network=True` or `allow_urls=[...]` limit what a page loads; the MCP server also limits local files to the client's roots and blocks cloud metadata addresses |
 | **CLI for scripts** | JSON output with `--json`, HTML from stdin and images to stdout |
 | **Viewport control** | Set width/height for responsive layouts |
 | **Custom User-Agent** | Override the browser UA string |

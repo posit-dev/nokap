@@ -84,6 +84,7 @@ reference:
       - ChromeNotFoundError
       - ChromeStartError
       - NavigationError
+      - BlockedError
       - PageLoadTimeout
       - SelectorError
 

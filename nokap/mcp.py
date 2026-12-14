@@ -5,14 +5,19 @@ talks to the client on stdin and stdout.
 
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import subprocess
 import sys
 import threading
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 import anyio
 import anyio.to_thread
@@ -25,6 +30,7 @@ except ImportError as error:  # pragma: no cover
     ) from error
 from mcp.types import (
     BlobResourceContents,
+    ClientCapabilities,
     Completion,
     CompletionArgument,
     EmbeddedResource,
@@ -36,6 +42,7 @@ from mcp.types import (
     PromptReference,
     Resource,
     ResourceTemplateReference,
+    RootsCapability,
     TextContent,
     Tool,
 )
@@ -44,11 +51,28 @@ from pydantic import AnyUrl
 from nokap import _api
 from nokap._api import Renderer
 from nokap._capture import Capture
-from nokap._errors import ConnectionError_
+from nokap._errors import BlockedError, ConnectionError_
+from nokap._policy import Policy
 from nokap._types import PaperSize
 
 # What a tool can return
 _Content = TextContent | ImageContent | EmbeddedResource
+
+
+@dataclass(frozen=True)
+class _Settings:
+    """What the server was started with, to limit what captures may load."""
+
+    # Directories for local files, instead of the client's roots
+    allow_files: tuple[Path, ...] | None = None
+    allow_urls: tuple[str, ...] | None = None
+    block_network: bool = False
+
+
+_settings = _Settings()
+
+# Seconds to wait for the client to list its roots
+_ROOTS_TIMEOUT = 5
 
 # The browser the tools capture with: started by the first capture, kept for
 # the ones after, and replaced if it stops
@@ -110,7 +134,10 @@ server.instructions = (
     "the capture is bigger), and a JSON summary with the saved file's path and "
     "full size, the time taken, and any problems noticed, such as script errors "
     "or failed requests. The browser stays running between captures, and each "
-    "capture starts without cookies or storage. If a capture fails, `doctor` "
+    "capture starts without cookies or storage. Local files (pages to load and "
+    "files to write) must be inside the client's roots, or the server's "
+    "working directory, and cloud metadata addresses are blocked; a blocked "
+    "request is listed in the diagnostics. If a capture fails, `doctor` "
     "checks whether Chrome is available."
 )
 
@@ -193,8 +220,27 @@ _EMULATION_PROPERTIES: dict[str, Any] = {
     },
 }
 
+# Where an output file may go, for its description
+_WHERE = (
+    "It must be inside the client's roots (or the server's working directory, "
+    "if there are none), and a relative path is in the first of them."
+)
+
+# What the page may load, the same for each capture tool
+_SAFETY_PROPERTIES: dict[str, Any] = {
+    "block_network": {
+        "type": "boolean",
+        "description": (
+            "Fail every request the page makes (to the network or to local "
+            "files), except for data: and blob: URLs. The page itself loads. "
+            "Use it for HTML you don't trust."
+        ),
+        "default": False,
+    },
+}
+
 # The options passed on as they are, when given
-_PASSED_ON = (*_WAIT_PROPERTIES, *_EMULATION_PROPERTIES)
+_PASSED_ON = (*_WAIT_PROPERTIES, *_EMULATION_PROPERTIES, *_SAFETY_PROPERTIES)
 
 _BASE_URL_PROPERTY: dict[str, Any] = {
     "base_url": {
@@ -202,7 +248,8 @@ _BASE_URL_PROPERTY: dict[str, Any] = {
         "description": (
             "Directory, file or http/https URL that relative paths in the HTML "
             "(to images, stylesheets or scripts) resolve against. Defaults to "
-            "the server's working directory."
+            "the client's first root (or the server's working directory). A "
+            "local one must be inside the roots."
         ),
     }
 }
@@ -233,13 +280,38 @@ def _max_size_property(shown: str) -> dict[str, Any]:
     }
 
 
-def _capture(arguments: dict[str, Any], **options: Any) -> tuple[Capture, Capture]:
-    """Capture with the server's renderer, and make the image to return."""
+def _local(path: str, policy: Policy) -> str:
+    """
+    A local path given to a tool, where a relative one is in the client's
+    first root (or the server's first directory).
+    """
+    path = os.path.expanduser(path)
+    # An absolute path is kept, as is a trailing slash
+    return os.path.join(policy.allow_files[0], path) if policy.allow_files else path
+
+
+def _capture(
+    arguments: dict[str, Any], policy: Policy, **options: Any
+) -> tuple[Capture, Capture]:
+    """
+    Capture with the server's renderer, within `policy`, and make the image to
+    return.
+    """
+    file = options["file"] = _local(options["file"], policy)
+    for name in ("url", "base_url"):
+        value = options.get(name)
+        # A path, not a URL (a one-letter scheme is a Windows drive)
+        if isinstance(value, str) and len(urlsplit(value).scheme) <= 1:
+            options[name] = _local(value, policy)
+    reason = policy.check_path(file)
+    if reason is not None:
+        raise BlockedError(str(Path(file).resolve()), reason, action="write")
     renderer = _get_renderer()
     try:
         result, image = _api._capture(  # pyright: ignore[reportPrivateUsage]
             renderer=renderer,
             inline=arguments.get("max_size", _MAX_SIZE),
+            policy=policy,
             **options,
             **_passed_on(arguments),
         )
@@ -313,7 +385,7 @@ async def list_tools() -> list[Tool]:
                         "type": "string",
                         "description": (
                             "Output file path. Format determined by extension: "
-                            ".png, .jpg, .webp. Defaults to 'screenshot.png'."
+                            ".png, .jpg, .webp. Defaults to 'screenshot.png'. " + _WHERE
                         ),
                         "default": "screenshot.png",
                     },
@@ -361,6 +433,7 @@ async def list_tools() -> list[Tool]:
                     },
                     **_WAIT_PROPERTIES,
                     **_EMULATION_PROPERTIES,
+                    **_SAFETY_PROPERTIES,
                     **_max_size_property("the image returned"),
                 },
                 "required": ["url"],
@@ -388,7 +461,7 @@ async def list_tools() -> list[Tool]:
                         "type": "string",
                         "description": (
                             "Output file path. Format determined by extension: "
-                            ".png, .jpg, .webp. Defaults to 'screenshot.png'."
+                            ".png, .jpg, .webp. Defaults to 'screenshot.png'. " + _WHERE
                         ),
                         "default": "screenshot.png",
                     },
@@ -437,6 +510,7 @@ async def list_tools() -> list[Tool]:
                     **_BASE_URL_PROPERTY,
                     **_WAIT_PROPERTIES,
                     **_EMULATION_PROPERTIES,
+                    **_SAFETY_PROPERTIES,
                     **_max_size_property("the image returned"),
                 },
                 "required": ["html"],
@@ -467,7 +541,7 @@ async def list_tools() -> list[Tool]:
                     },
                     "file": {
                         "type": "string",
-                        "description": "Output PDF file path.",
+                        "description": "Output PDF file path. " + _WHERE,
                         "default": "output.pdf",
                     },
                     "selector": {
@@ -540,6 +614,7 @@ async def list_tools() -> list[Tool]:
                     **_BASE_URL_PROPERTY,
                     **_WAIT_PROPERTIES,
                     **_EMULATION_PROPERTIES,
+                    **_SAFETY_PROPERTIES,
                     **_max_size_property("the preview image"),
                 },
                 "required": ["source"],
@@ -565,15 +640,63 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> list[_Content]:
     handler = _HANDLERS.get(name)
     if handler is None:
         raise ValueError(f"Unknown tool: {name}")
+    policy = Policy.of(
+        block_network=_settings.block_network,
+        allow_urls=_settings.allow_urls,
+        allow_files=await _allowed_files(),
+        block_metadata=True,
+    )
     # In a worker thread, so the server can answer other requests meanwhile
-    return await anyio.to_thread.run_sync(handler, arguments, abandon_on_cancel=True)
+    return await anyio.to_thread.run_sync(
+        handler, arguments, policy, abandon_on_cancel=True
+    )
 
 
-def _handle_screenshot_url(arguments: dict[str, Any]) -> list[_Content]:
+async def _allowed_files() -> tuple[Path, ...]:
+    """
+    The directories local files may be read from and written to: those the
+    server was started with, or else the client's roots, or else the
+    server's working directory.
+    """
+    if _settings.allow_files is not None:
+        return _settings.allow_files
+    return await _client_roots() or (Path.cwd(),)
+
+
+async def _client_roots() -> tuple[Path, ...]:
+    """The local directories the client has declared as its roots, if any."""
+    try:
+        session = server.request_context.session
+    except LookupError:
+        # Not called by a client
+        return ()
+    if not session.check_client_capability(ClientCapabilities(roots=RootsCapability())):
+        return ()
+    with anyio.move_on_after(_ROOTS_TIMEOUT):
+        try:
+            result = await session.list_roots()
+        except Exception:
+            return ()
+        return tuple(
+            path for root in result.roots if (path := _root_path(str(root.uri)))
+        )
+    return ()
+
+
+def _root_path(uri: str) -> Path | None:
+    """The directory a root's `file:` URI names, or None for another kind."""
+    parts = urlsplit(uri)
+    if parts.scheme != "file" or parts.netloc not in ("", "localhost"):
+        return None
+    return Path(url2pathname(parts.path))
+
+
+def _handle_screenshot_url(arguments: dict[str, Any], policy: Policy) -> list[_Content]:
     """Handle the screenshot_url tool."""
     try:
         result, image = _capture(
             arguments,
+            policy,
             url=arguments["url"],
             file=arguments.get("file", "screenshot.png"),
             selector=arguments.get("selector"),
@@ -588,11 +711,14 @@ def _handle_screenshot_url(arguments: dict[str, Any]) -> list[_Content]:
         return _failure(e)
 
 
-def _handle_screenshot_html(arguments: dict[str, Any]) -> list[_Content]:
+def _handle_screenshot_html(
+    arguments: dict[str, Any], policy: Policy
+) -> list[_Content]:
     """Handle the screenshot_html tool."""
     try:
         result, image = _capture(
             arguments,
+            policy,
             html=arguments["html"],
             base_url=arguments.get("base_url", "."),
             file=arguments.get("file", "screenshot.png"),
@@ -608,7 +734,7 @@ def _handle_screenshot_html(arguments: dict[str, Any]) -> list[_Content]:
         return _failure(e)
 
 
-def _handle_generate_pdf(arguments: dict[str, Any]) -> list[_Content]:
+def _handle_generate_pdf(arguments: dict[str, Any], policy: Policy) -> list[_Content]:
     """Handle the generate_pdf tool."""
     from nokap._utils import is_url
 
@@ -631,7 +757,7 @@ def _handle_generate_pdf(arguments: dict[str, Any]) -> list[_Content]:
             "expand": arguments.get("expand", 0),
         }
         # Determine if source is a URL/path or raw HTML
-        if not is_url(source) and not Path(source).exists():
+        if not is_url(source) and not Path(_local(source, policy)).exists():
             options |= {
                 "html": source,
                 "selector": selector or "html",
@@ -639,7 +765,7 @@ def _handle_generate_pdf(arguments: dict[str, Any]) -> list[_Content]:
             }
         else:
             options |= {"url": source, "selector": selector}
-        result, image = _capture(arguments, **options)
+        result, image = _capture(arguments, policy, **options)
 
         element = bool(selector and selector != "html")
         assert result.path is not None
@@ -668,7 +794,7 @@ def _handle_generate_pdf(arguments: dict[str, Any]) -> list[_Content]:
         return _failure(e)
 
 
-def _handle_doctor(arguments: dict[str, Any]) -> list[_Content]:
+def _handle_doctor(arguments: dict[str, Any], policy: Policy) -> list[_Content]:
     """Handle the doctor tool: system readiness check."""
     from nokap._browser import find_chrome, is_headless_shell
     from nokap._errors import ChromeNotFoundError
@@ -726,11 +852,17 @@ def _handle_doctor(arguments: dict[str, Any]) -> list[_Content]:
 
     is_ready = results.get("test_capture") == "success"
     results["status"] = "ready" if is_ready else "not ready"
+    results["limits"] = {
+        "files": [str(path) for path in policy.allow_files or ()],
+        "allow_urls": list(policy.allow_urls) if policy.allow_urls else None,
+        "block_network": policy.block_network,
+        "block_metadata": policy.block_metadata,
+    }
 
     return [TextContent(type="text", text=json.dumps(results, indent=2))]
 
 
-_HANDLERS: dict[str, Callable[[dict[str, Any]], list[_Content]]] = {
+_HANDLERS: dict[str, Callable[[dict[str, Any], Policy], list[_Content]]] = {
     "screenshot_url": _handle_screenshot_url,
     "screenshot_html": _handle_screenshot_html,
     "generate_pdf": _handle_generate_pdf,
@@ -801,6 +933,9 @@ async def read_resource(uri: AnyUrl) -> str:
                     "One browser kept running between captures, with each "
                     "capture in its own browser context (no shared cookies or "
                     "storage)",
+                    "Local files limited to the client's roots (or the "
+                    "server's working directory), cloud metadata addresses "
+                    "blocked, and block_network to block every request",
                 ],
             },
             indent=2,
@@ -1068,9 +1203,54 @@ async def handle_completion(
 # ---------------------------------------------------------------------------
 
 
-def main() -> None:
+def _arguments(argv: Sequence[str] | None) -> _Settings:
+    parser = argparse.ArgumentParser(
+        prog="nokap-mcp",
+        description=(
+            "The nokap MCP server, which talks to an MCP client on stdin and "
+            "stdout. Local files (pages to load and files to write) must be "
+            "inside the client's roots, or the working directory if it "
+            "declares none, and cloud metadata addresses are always blocked."
+        ),
+    )
+    parser.add_argument(
+        "--allow-files",
+        action="append",
+        metavar="PATH",
+        help=(
+            "A directory local files may be read from and written to, instead "
+            "of the client's roots. Repeat for more."
+        ),
+    )
+    parser.add_argument(
+        "--allow-url",
+        action="append",
+        metavar="GLOB",
+        help=(
+            "Allow only what matches to load, besides the page asked for: a "
+            "host such as '*.example.com', or a URL with '://'. Repeat for more."
+        ),
+    )
+    parser.add_argument(
+        "--block-network",
+        action="store_true",
+        help="Fail every request a page makes, except for data: and blob: URLs.",
+    )
+    given = parser.parse_args(argv)
+    files = given.allow_files
+    return _Settings(
+        allow_files=None if files is None else tuple(Path(p) for p in files),
+        allow_urls=None if given.allow_url is None else tuple(given.allow_url),
+        block_network=given.block_network,
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> None:
     """Run the server on stdin and stdout, as an MCP client starts it."""
     from mcp.server.stdio import stdio_server
+
+    global _settings
+    _settings = _arguments(argv)
 
     async def run() -> None:
         async with stdio_server() as (read, write):

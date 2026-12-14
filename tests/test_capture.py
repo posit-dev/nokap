@@ -175,7 +175,8 @@ class TestArguments:
         from nokap._api import _capture
 
         options = dict(inspect.signature(_capture).parameters)
-        del options["inline"]
+        # Besides those only the MCP server sets
+        del options["inline"], options["policy"]
         assert options == dict(inspect.signature(nokap.capture).parameters)
 
     def test_from_html_rejects_capture_only_options(self) -> None:

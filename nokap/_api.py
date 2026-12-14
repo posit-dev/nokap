@@ -6,6 +6,7 @@ import logging
 import socket
 import ssl
 import time
+from collections.abc import Sequence
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from contextlib import ExitStack
 from dataclasses import replace
@@ -20,6 +21,7 @@ from ._capture import Capture, measure, resolve_format
 from ._cdp import SyncCDP
 from ._diagnostics import Diagnostic
 from ._errors import (
+    BlockedError,
     CaptureProblemError,
     ChromeStartError,
     ConnectionError_,
@@ -27,6 +29,7 @@ from ._errors import (
 )
 from ._pdf import capture_element_pdf, capture_pdf, pdf_preview
 from ._pipe import SyncPipeCDP
+from ._policy import Policy
 from ._screenshot import check_blank, inline_image, screenshot_clip, shoot
 from ._session import Session
 from ._types import (
@@ -297,6 +300,8 @@ def capture(
     reduced_motion: bool = False,
     media: Media | None = None,
     background: str | None = None,
+    block_network: bool = False,
+    allow_urls: str | Sequence[str] | None = None,
     encoding: str = "utf-8",
     base_url: str | Path | None = ".",
 ) -> Capture:
@@ -398,6 +403,8 @@ def capture(
         reduced_motion=reduced_motion,
         media=media,
         background=background,
+        block_network=block_network,
+        allow_urls=allow_urls,
         encoding=encoding,
         base_url=base_url,
     )[0]
@@ -434,9 +441,12 @@ def _capture(
     reduced_motion: bool = False,
     media: Media | None = None,
     background: str | None = None,
+    block_network: bool = False,
+    allow_urls: str | Sequence[str] | None = None,
     encoding: str = "utf-8",
     base_url: str | Path | None = ".",
     inline: int | None = None,
+    policy: Policy | None = None,
 ) -> tuple[Capture, Capture | None]:
     """
     `capture()`, and with `inline`, an image of the output to show a model.
@@ -444,6 +454,9 @@ def _capture(
     The image is a screenshot from the same tab, no bigger than `inline` pixels
     on its long edge (0 for no limit), and a WebP if it would be a big PNG. For
     a PDF, it's a preview of the first page.
+
+    `policy` has limits of the caller's own (the MCP server's), which
+    `block_network` and `allow_urls` add to.
     """
     if (url is None) == (html is None):
         raise ValueError("Give exactly one of 'url' and 'html'.")
@@ -465,6 +478,7 @@ def _capture(
         )
     if media not in (None, "screen", "print"):
         raise ValueError(f"'media' must be 'screen' or 'print', not {media!r}.")
+    policy = _policy(policy, block_network, allow_urls)
     out_file = None if file is None else Path(file).resolve()
     fmt = resolve_format(out_file, format)
     if (
@@ -500,6 +514,7 @@ def _capture(
         "media": media,
         "background": background,
         "inline": inline,
+        "policy": policy,
     }
     remote = renderer is not None and renderer._remote
     if html is not None:
@@ -530,6 +545,9 @@ def _capture(
             page_url = file_url(url)
         else:
             page_url = str(url)
+        reason = None if policy is None else policy.check(page_url, page_url)
+        if reason is not None:
+            raise BlockedError(page_url, reason)
         data, timing, diagnostics, image = _render(page_url, page_url, fmt, **options)
 
     width, height = measure(data, fmt)
@@ -574,6 +592,23 @@ _REMOTE_HINT = (
     "remote browser. Use URLs the browser can reach, put the resource in the "
     "HTML, or set base_url= to an http or https URL."
 )
+
+
+def _policy(
+    policy: Policy | None,
+    block_network: bool,
+    allow_urls: str | Sequence[str] | None,
+) -> Policy | None:
+    """The limits on what a capture loads, or None if there are none."""
+    own = Policy.of(block_network=block_network, allow_urls=allow_urls)
+    if policy is not None:
+        allowed = policy.allow_urls
+        own = replace(
+            policy,
+            block_network=policy.block_network or own.block_network,
+            allow_urls=own.allow_urls if allowed is None else allowed,
+        )
+    return own if own.restricts else None
 
 
 def _base_url(base_url: str | Path) -> str:
@@ -628,6 +663,7 @@ def _render(
     media: Media | None,
     background: str | None,
     inline: int | None,
+    policy: Policy | None = None,
     document: tuple[str, str, str] | None = None,
 ) -> tuple[
     bytes,
@@ -642,7 +678,7 @@ def _render(
     `page_url` is what to call the page in messages: `url`, or None when it's
     the HTML of an `html=` capture. With `document`, the HTML, its encoding
     and a hint for its relative paths that don't load, the tab gets that HTML
-    from `url` instead of fetching it.
+    from `url` instead of fetching it. `policy` limits what the tab loads.
     """
     timing: dict[str, float] = {}
     started = time.perf_counter()
@@ -698,6 +734,8 @@ def _render(
             session.serve_html(
                 url, html, encoding=encoding, whole_origin=url == REMOTE_HTML_URL
             )
+        if policy is not None:
+            session.restrict(policy, None if document is not None else url)
 
         # One budget for loading and every wait; `delay` comes on top
         deadline = time.monotonic() + timeout
@@ -806,6 +844,8 @@ def webshot(
     reduced_motion: bool = False,
     media: Media | None = None,
     background: str | None = None,
+    block_network: bool = False,
+    allow_urls: str | Sequence[str] | None = None,
 ) -> Path:
     """
     Take a screenshot or PDF of a web page.
@@ -902,6 +942,25 @@ def webshot(
         the page has no background of its own, instead of white.
         `"transparent"` leaves those pixels transparent in a PNG or WebP;
         JPEG can't be transparent. Backgrounds the page sets still draw.
+    block_network
+        Fail every request the page makes, except for `data:` and `blob:`
+        URLs: its images, stylesheets, scripts, fonts, frames and fetches,
+        from the network and from local files alike. The page itself still
+        loads. Each blocked request is noted in the diagnostics, as a
+        `"blocked"` warning. Use it to render HTML you don't trust, or for
+        captures that can't depend on the network.
+    allow_urls
+        Glob patterns for what may load besides the page, with everything else
+        blocked as for `block_network`. A pattern with `://`, such as
+        `"https://cdn.example.com/*"`, is matched against the whole URL, and
+        any other, such as `"*.example.com"` or `"localhost:8000"`, against
+        the host (or host and port). Frames, redirects and navigations are
+        checked as well as resources. A page from a URL that doesn't match is
+        still loaded, since it's the one asked for.
+
+    WebSocket connections and the requests of shared workers aren't checked.
+    With `block_network` (and no `allow_urls`), a page that isn't loaded from
+    the network is also taken offline, which stops WebSockets too.
 
     Returns
     -------
@@ -915,6 +974,9 @@ def webshot(
         `timeout`.
     CaptureProblemError
         With `strict=True`, if the capture has a problem of severity `"error"`.
+    BlockedError
+        If the page redirects to a URL that `block_network` or `allow_urls`
+        doesn't allow.
     """
     return _written(
         capture(
@@ -945,6 +1007,8 @@ def webshot(
             reduced_motion=reduced_motion,
             media=media,
             background=background,
+            block_network=block_network,
+            allow_urls=allow_urls,
         )
     )
 

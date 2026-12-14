@@ -255,6 +255,7 @@ nokap from-html invoice.html invoice.pdf --page-size a4 --print-background
 4. nokap auto-detects wide elements (tables wider than viewport) and expands the viewport. You generally don't need to set `vwidth` manually for tables.
 5. `zoom` does not affect PDF output. PDFs are vector format and always render at full resolution.
 6. For HTML already in a file, `webshot()` with the file path resolves its relative paths against the file's directory, as `from_html(html, base_url=that_file)` does.
+7. For HTML you didn't write, pass `block_network=True` (`--block-network` in the CLI): nothing loads but `data:` and `blob:` URLs, and each blocked request is a `"blocked"` diagnostic. `allow_urls=["cdn.example.com"]` lets the listed hosts through.
 
 ## Resources
 

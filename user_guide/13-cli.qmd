@@ -74,6 +74,8 @@ The format is determined by the file extension: `.png`, `.jpg`, or `.webp` for r
 | `--reduced-motion` | | Tell the page the user prefers reduced motion | *(flag)* |
 | `--media` | | CSS media type to draw with: `screen` or `print` | `screen` for images, `print` for PDF |
 | `--background` | | CSS color to draw where the page has no background, instead of white, or `transparent` (PNG or WebP) | *(white)* |
+| `--block-network` | | Fail every request the page makes, to the network or to local files, except for `data:` and `blob:` URLs. The page itself still loads | *(flag)* |
+| `--allow-url` | | Let only what matches this glob load, besides the page itself: a host such as `cdn.example.com`, `*.example.com` or `localhost:8000`, or with `://`, a whole URL. Repeat for more | *(everything)* |
 | `--format` | | Output format: `png`, `jpeg` (or `jpg`), `webp` or `pdf` | *(from `FILE`)* |
 | `--json` | | Print the result, or the error, as JSON (see [JSON Output](#json-output)) | *(flag)* |
 
@@ -262,6 +264,22 @@ nokap webshot https://example.com - --format webp --quality 80 > page.webp
 With `-` as the output, the format comes from `--format` (PNG by default), and the path, warnings and errors all go to stderr, so stdout has only the file's bytes. nokap won't write them to a terminal: redirect stdout to a file or a pipe.
 
 Relative paths in HTML from stdin resolve against the current directory; use `--base-url` for another.
+
+## Untrusted Pages
+
+For HTML you didn't write, `--block-network` stops the page from loading anything: no tracking pixels, no requests to your network, no local files. Images and fonts inlined as `data:` URLs still load:
+
+```bash
+nokap from-html untrusted.html safe.png --block-network
+```
+
+To let some things through, list them with `--allow-url` (and everything else is blocked):
+
+```bash
+nokap webshot https://example.com/report page.png --allow-url example.com --allow-url "*.example-cdn.com"
+```
+
+Each blocked request is a warning, `Blocked <url>: <reason>.`, and if the page itself is blocked (when it redirects to somewhere not allowed, say), the command fails with a `BlockedError`. See [Untrusted Pages](10-screenshots.qmd#untrusted-pages) for what is and isn't covered.
 
 ## Output and Exit Codes
 
@@ -494,7 +512,7 @@ All other keys are optional and map directly to `webshot()` / `from_html()` para
 ]
 ```
 
-Available job keys: `url`, `html`, `file`, and every `webshot()` keyword: `selector`, `cliprect`, `expand`, `vwidth`, `vheight`, `zoom`, `max_size`, `max_pixels`, `delay`, `wait_for`, `wait_until`, `wait_js`, `timeout`, `strict`, `quality`, `useragent`, `page_size`, `margins`, `landscape`, `print_background`, `color_scheme` (`"light"` or `"dark"`), `reduced_motion`, `media`, `background`. HTML jobs can also set `encoding` and `base_url`: relative paths in an HTML job resolve against the current directory, unless it sets `base_url`. Give `cliprect` as a list of four numbers, and `margins` or `expand` as one number or a list of four, as in Python.
+Available job keys: `url`, `html`, `file`, and every `webshot()` keyword: `selector`, `cliprect`, `expand`, `vwidth`, `vheight`, `zoom`, `max_size`, `max_pixels`, `delay`, `wait_for`, `wait_until`, `wait_js`, `timeout`, `strict`, `quality`, `useragent`, `page_size`, `margins`, `landscape`, `print_background`, `color_scheme` (`"light"` or `"dark"`), `reduced_motion`, `media`, `background`, `block_network`, `allow_urls` (a list of globs). HTML jobs can also set `encoding` and `base_url`: relative paths in an HTML job resolve against the current directory, unless it sets `base_url`. Give `cliprect` as a list of four numbers, and `margins` or `expand` as one number or a list of four, as in Python.
 
 A job with a key that isn't on this list (a typo such as `"zoon"`, say) is skipped and counted as failed, and the message lists the valid keys.
 

@@ -259,6 +259,43 @@ nokap.from_html('<link rel="stylesheet" href="/css/site.css"> ...', "page.png",
 
 The page is then at that address as far as its scripts are concerned, as if the HTML were a file there. `base_url=None` gives the HTML no place of its own: relative paths don't load, and the [diagnostics](21-error-handling.qmd#diagnostics) say so. The HTML can be any size; there's no limit like that of a `data:` URL.
 
+## Untrusted Pages
+
+A page you didn't write can load whatever it likes: a tracking pixel, a service on your network, a file on your disk. nokap loads everything by default, as a browser would, but two options limit it.
+
+### `block_network`
+
+With `block_network=True`, every request the page makes fails, to the network or to local files, except for `data:` and `blob:` URLs. The page itself still loads: the URL you give, or the HTML.
+
+```{python}
+#| eval: false
+nokap.from_html(untrusted_html, "safe.png", block_network=True)
+nokap.webshot("https://example.com/report", "report.png", block_network=True)
+```
+
+### `allow_urls`
+
+`allow_urls` lists what else may load, as glob patterns, and everything else is blocked. A pattern with `://` is matched against the whole URL. Any other pattern is matched against the host, or against `host:port`:
+
+```{python}
+#| eval: false
+nokap.webshot(
+    "https://example.com/report",
+    "report.png",
+    allow_urls=["example.com", "*.example-cdn.com", "https://fonts.gstatic.com/*"],
+)
+```
+
+`"example.com"` doesn't match `www.example.com`, so add `"*.example.com"` for that. `"localhost:8000"` matches that port only, and `"localhost:443"` matches `https://localhost/`.
+
+### What's Blocked
+
+Each blocked request is a [diagnostic](21-error-handling.qmd#diagnostics) of kind `"blocked"`, a warning that says what was blocked and why. If the page itself is blocked, because it redirects somewhere not allowed, the capture raises `BlockedError`.
+
+The limits apply to the page's frames, other sites' frames included, and to its workers and service workers. Two kinds of connection can't be checked: WebSockets, and the requests of shared workers. Neither can put another site's content into the page, but they can send data out. When the page is HTML or a local file, `block_network=True` (without `allow_urls`) also puts the browser offline, which stops WebSockets as well.
+
+These options control what the page loads, not what its scripts do; they don't make the browser a sandbox. The [MCP server](23-ai-agent-integration.qmd#limits) goes further, and also limits local files to the client's directories and blocks cloud metadata addresses.
+
 ## Next Steps
 
 You now have a solid foundation for capturing raster screenshots with nokap, from choosing formats and viewport sizes to controlling resolution with zoom and timing with the wait options. These options cover the majority of screenshot workflows, but nokap offers much more.

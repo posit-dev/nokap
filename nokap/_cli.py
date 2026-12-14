@@ -18,6 +18,7 @@ from click.core import ParameterSource
 import nokap
 from nokap._browser import find_chrome, is_headless_shell
 from nokap._errors import (
+    BlockedError,
     CaptureProblemError,
     ChromeNotFoundError,
     NavigationError,
@@ -98,6 +99,11 @@ _HINTS: tuple[tuple[type[Exception], str], ...] = (
     ),
     (NavigationError, "Check the URL, and that the browser can reach it."),
     (
+        BlockedError,
+        "Without --block-network, or with --allow-url for what it needs, the "
+        "page can load it.",
+    ),
+    (
         ChromeNotFoundError,
         "Run 'nokap install-chrome', or set CHROME_PATH to a Chrome or "
         "Chromium executable.",
@@ -160,6 +166,11 @@ def _numbers(
 def _color_scheme(ctx: click.Context, param: click.Parameter, dark: Any) -> Any:
     """`--dark` or `--light` as the `color_scheme` of the library."""
     return "dark" if dark else "light"
+
+
+def _patterns(ctx: click.Context, param: click.Parameter, value: Any) -> Any:
+    """`--allow-url`, given or not, as the `allow_urls` of the library."""
+    return list(value) if value else None
 
 
 def _capture_options(selector: str | None) -> Callable[[F], F]:
@@ -309,6 +320,21 @@ def _capture_options(selector: str | None) -> Callable[[F], F]:
             metavar="COLOR",
             help="CSS color to draw where the page has no background, instead of "
             "white, or 'transparent' (PNG or WebP).",
+        ),
+        click.option(
+            "--block-network",
+            is_flag=True,
+            help="Fail every request the page makes (to the network or to local "
+            "files), except for data: and blob: URLs. The page itself loads.",
+        ),
+        click.option(
+            "--allow-url",
+            "allow_urls",
+            multiple=True,
+            callback=_patterns,
+            metavar="GLOB",
+            help="Allow only what matches, besides the page: a host such as "
+            "'*.example.com', or a URL with '://'. Repeat for more.",
         ),
     ]
 
@@ -485,6 +511,8 @@ def webshot(
       nokap webshot https://example.com dark.png --dark --reduced-motion
       nokap webshot https://example.com - --format webp > page.webp
       nokap webshot https://example.com --json
+      nokap webshot page.html offline.png --block-network
+      nokap webshot https://example.com own.png --allow-url example.com
     """
     options = _without_default_selector(ctx, options)
     _capture_one(file, format_, _wants_json(ctx, json_output), url=url, **options)
@@ -542,6 +570,7 @@ def from_html(
       nokap from-html plot.html plot.png --wait-js "window.plotReady === true"
       cat table.html | nokap from-html - table.png --base-url assets/
       nokap from-html logo.html - --background transparent > logo.png
+      nokap from-html untrusted.html safe.png --block-network
     """
     options = _without_default_selector(ctx, options)
     if html_file == "-":

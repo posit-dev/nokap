@@ -18,6 +18,7 @@ NokapError
 ├── ChromeStartError      # Chrome failed to start
 ├── ConnectionError_      # CDP connection failed
 ├── NavigationError       # Page navigation failed
+├── BlockedError          # block_network, allow_urls or the MCP server's limits stopped it
 ├── PageLoadTimeout       # Page didn't load, or a wait didn't hold, in time
 ├── SelectorError         # CSS selector matched nothing, or nothing with a size
 ├── CaptureProblemError   # strict=True and the capture has a problem
@@ -88,6 +89,23 @@ except NavigationError as e:
     print(f"Failed to navigate to: {e.url}")
     print(f"Reason: {e.reason}")
 ```
+
+### BlockedError
+
+Raised when a safety setting stops a capture: the page itself isn't allowed, or it redirects somewhere that isn't. `target` is the URL (or, in the MCP server, the file to write) and `reason` says why. A request the page makes that's blocked doesn't raise: it's a `"blocked"` [diagnostic](#diagnostics).
+
+```{python}
+#| eval: false
+from nokap import BlockedError
+
+try:
+    nokap.webshot("https://example.com/go", "out.png", block_network=True)
+except BlockedError as e:
+    print(e)  # Can't load 'https://example.com/go': it led to https://example.org/, and the network is blocked.
+    print(e.target, e.reason)
+```
+
+**Fix:** Allow what the page needs with `allow_urls`, or capture the page it leads to. See [Untrusted Pages](10-screenshots.qmd#untrusted-pages).
 
 ### PageLoadTimeout
 
@@ -165,6 +183,7 @@ Some problems don't stop a capture but may well spoil it: a script that throws b
 | `"selector"` | The element has no size, so only the `expand` padding was captured | `"error"` |
 | `"console"` | `console.warn()`, `console.error()` or a failed `console.assert()` | `"warning"` |
 | `"font"` | A web font didn't load, so text is drawn in a fallback font | `"warning"` |
+| `"blocked"` | `block_network`, `allow_urls` or the MCP server's limits stopped a request | `"warning"` |
 | `"limit"` | More than 50 problems; the rest are counted, not kept | `"warning"` |
 
 Each `Diagnostic` has a `message`, and often a `hint` (what might fix it), a `url` and a `line`. In the messages, the HTML of a `from_html()` or `capture(html=...)` call is called "the HTML", with line numbers counting from its first line.
