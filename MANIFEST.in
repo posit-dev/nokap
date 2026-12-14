@@ -1,0 +1,3 @@
+# The site's images and the docs build cache aren't needed to build nokap
+prune assets
+prune _freeze
