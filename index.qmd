@@ -408,8 +408,12 @@ HTML(
 
 The command line covers shells and Makefiles: `nokap webshot` and `nokap from-html` for one capture,
 `nokap batch` for a list of them in a JSON file and `nokap doctor` to check that a machine is ready.
-For AI agents, there's an MCP server with four tools and two prompts, and a set of skills that teach
-an agent when and how to use them.
+With `--json`, each prints what it made, and what went wrong, for a script to read, and `-` reads
+HTML from stdin or writes the image to stdout. For AI agents, there's an MCP server whose capture
+tools hand back the image itself, at a size a vision model can read, along with any script errors
+or failed requests. It keeps one browser warm between calls, and pages can't read files outside
+the client's folders or reach a cloud's metadata service. A set of skills teaches an agent when and
+how to use it all.
 
 ```{python}
 #| echo: false
@@ -422,13 +426,18 @@ def _term_lines(lines):
 
 
 _doctor = [l for l in _cli["doctor"].splitlines() if l.strip() and not l.startswith("=")]
+_shot = {k: _cli["json"][k] for k in ("schema", "status", "format", "width", "height", "bytes", "path", "diagnostics")}
+_shot_lines = json.dumps(_shot).replace(', "bytes"', ',\n "bytes"').splitlines()
 _term = (
     [("cmd", "$ nokap doctor")]
     + [("out", l) for l in _doctor[1:]]
+    + [("cmd", '$ nokap --json webshot report.html chart.png --selector "#chart" --zoom 2')]
+    + [("out", l) for l in _shot_lines]
     + [("cmd", "$ nokap batch jobs.json --outdir out")]
     + [("out", l.strip()) for l in _cli["batch"].splitlines() if l.strip()]
 )
 _call = _mcp["call"]
+_img = _mcp["image"]
 HTML(
     '<div class="nk-agents">'
     '<div class="nk-term">' + _bar("zsh") + '<pre class="nk-term-body"><code>' + _term_lines(_term) + "</code></pre></div>"
@@ -446,7 +455,10 @@ HTML(
     + "</ul>"
     '<div class="nk-rpc">'
     f'<div class="nk-rpc-call"><span class="nk-rpc-tag">call</span><pre><code>{esc(json.dumps({"name": _call["tool"], "arguments": _call["arguments"]}, indent=2))}</code></pre></div>'
-    f'<div class="nk-rpc-reply"><span class="nk-rpc-tag">result</span><pre><code>{esc(json.dumps(_call["reply"], indent=2))}</code></pre></div>'
+    f'<div class="nk-rpc-reply"><span class="nk-rpc-tag">result · text</span><pre><code>{esc(json.dumps(_call["reply"], indent=2))}</code></pre></div>'
+    f'<div class="nk-rpc-reply nk-rpc-image"><span class="nk-rpc-tag">result · image</span>'
+    f'<img src="{URL + _img["file"]}" alt="The image in the tool result: the heading, as the model sees it" width="{_img["w"]}" height="{_img["h"]}">'
+    f'<span class="nk-rpc-note">{esc(_img["mime_type"])} · {_img["w"]} × {_img["h"]} px · {_kb(_img["bytes"])}, seen by the model in the same reply</span></div>'
     "</div>"
     '<div class="nk-mcp-foot">'
     + "".join(f'<span class="nk-mcp-chip nk-mcp-prompt"><i>prompt</i>{p}</span>' for p in _mcp["prompts"])
@@ -508,8 +520,23 @@ HTML(
   </a>
   <a class="nk-card" href="user-guide/error-handling.html">
     <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4L29 27H3Z"/><path d="M16 12V19"/><path d="M16 23V23.5"/></svg>
-    <span class="nk-card-title">Errors that explain</span>
-    <span class="nk-card-text">A missing selector, a slow page or an absent browser each raise their own error, saying what to do.</span>
+    <span class="nk-card-title">Told what went wrong</span>
+    <span class="nk-card-text">Script errors, failed requests, missing fonts and blank images come back with the capture, and each error says what to do.</span>
+  </a>
+  <a class="nk-card" href="user-guide/screenshots.html#waiting-for-the-page">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4H23"/><path d="M9 28H23"/><path d="M10 4C10 11 22 12 22 16C22 20 10 21 10 28"/><path d="M22 4C22 11 10 12 10 16C10 20 22 21 22 28"/></svg>
+    <span class="nk-card-title">Waits for the page</span>
+    <span class="nk-card-text">For a selector, a JavaScript condition or a quiet network, then its fonts and last frame, all within one <code>timeout=</code>.</span>
+  </a>
+  <a class="nk-card" href="user-guide/screenshots.html#dark-mode-print-styles-and-backgrounds">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M20 4A12 12 0 1 0 28 20A9 9 0 0 1 20 4Z"/></svg>
+    <span class="nk-card-title">Dark mode and print</span>
+    <span class="nk-card-text">A dark or light color scheme, reduced motion, print styles on screen, and a transparent background for logos.</span>
+  </a>
+  <a class="nk-card" href="user-guide/screenshots.html#untrusted-pages">
+    <svg class="nk-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4A12 12 0 1 1 15.99 4"/><path d="M7.5 7.5L24.5 24.5"/></svg>
+    <span class="nk-card-title">Safe with untrusted pages</span>
+    <span class="nk-card-text"><code>block_network=True</code> or <code>allow_urls=</code> limit what a page you didn't write can load.</span>
   </a>
 </div>
 ```
