@@ -280,7 +280,7 @@ Console captures the figure and returns an `image/png` content item to the MCP c
 
 `nokap.from_html()` borrows the renderer; leaving the `with` block closes it. Keep multiple captures inside the block to reuse the browser. `GT.gtsave()` remains available when the shared default renderer is sufficient; it does not accept a `renderer=` argument.
 
-A complete example is available in [`examples/mcp_console.py`](../examples/mcp_console.py).
+A complete example is available in [`examples/mcp_console.py`](https://github.com/posit-dev/nokap/blob/main/examples/mcp_console.py).
 
 ## Captures for Your Own Agent
 
