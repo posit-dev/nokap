@@ -4,10 +4,13 @@ from collections.abc import Generator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.parse import quote
 
 import pytest
 
 import nokap
+from nokap._session import Session
+from nokap._wait import wait_for_conditions
 
 try:
     nokap.find_chrome()
@@ -56,7 +59,7 @@ ROUTES: dict[str, tuple[int, str, bytes, float]] = {
     "/hang.html": fetch_page("/hang-text"),
     "/hang-text": (200, "text/plain", b"done", 10),
     "/slow-image.html": (200, "text/html", b'<img src="/slow.png">' + BOX.encode(), 0),
-    "/slow.png": (204, "image/png", b"", 3),
+    "/slow.png": (204, "image/png", b"", 10),
     "/missing.html": (
         200,
         "text/html",
@@ -110,6 +113,38 @@ def kinds(capture: nokap.Capture) -> list[tuple[str, str]]:
     return [(d.kind, d.severity) for d in capture.diagnostics]
 
 
+def wait_after_load(
+    renderer: nokap.Renderer,
+    html: str,
+    *,
+    wait_for: str | None = None,
+    wait_js: str | None = None,
+    timeout: float,
+) -> nokap.PageLoadTimeout:
+    """
+    Load `html` with time to spare, then give the waits `timeout` seconds, as
+    a capture does once its page has loaded, and return the timeout.
+
+    A capture's budget includes the load, which on the Windows runner
+    sometimes takes the whole of a short one, and the timeout then names the
+    load instead of the wait being tested.
+    """
+    with Session(renderer._get_cdp(), isolated=renderer._isolated) as session:
+        session.navigate(f"data:text/html;charset=utf-8,{quote(html)}", timeout=30)
+        start = time.monotonic()
+        with pytest.raises(nokap.PageLoadTimeout) as caught:
+            wait_for_conditions(
+                session,
+                wait_for=wait_for,
+                wait_js=wait_js,
+                deadline=start + timeout,
+                timeout=timeout,
+                url=None,
+            )
+        assert time.monotonic() - start < timeout + 3
+    return caught.value
+
+
 # ---------------------------------------------------------------------------
 # Waiting
 # ---------------------------------------------------------------------------
@@ -127,19 +162,16 @@ class TestWaitFor:
             nokap.capture(html=late_box(), selector="#box")
 
     def test_timeout_names_the_selector(self, renderer: nokap.Renderer) -> None:
-        start = time.monotonic()
-        with pytest.raises(nokap.PageLoadTimeout) as caught:
-            renderer.capture(html=late_box(), wait_for="#nope", timeout=2)
-        assert time.monotonic() - start < 5
-        assert caught.value.condition == (
+        error = wait_after_load(renderer, late_box(), wait_for="#nope", timeout=2)
+        assert error.condition == (
             "wait_for='#nope' to match a visible element (nothing matches it)"
         )
-        assert "Timed out after 2s waiting for wait_for='#nope'" in str(caught.value)
+        assert "Timed out after 2s waiting for wait_for='#nope'" in str(error)
 
-    def test_a_hidden_match_isnt_enough(self) -> None:
+    def test_a_hidden_match_isnt_enough(self, renderer: nokap.Renderer) -> None:
         html = '<div class="x" style="display:none">a</div>'
-        with pytest.raises(nokap.PageLoadTimeout, match="1 element, which isn't"):
-            nokap.capture(html=html, wait_for=".x", timeout=2)
+        error = wait_after_load(renderer, html, wait_for=".x", timeout=2)
+        assert "1 element, which isn't" in error.condition
 
     def test_invalid_selector(self) -> None:
         with pytest.raises(ValueError, match="isn't a valid CSS selector"):
@@ -184,20 +216,17 @@ class TestWaitJs:
             timeout=5,
         )
 
-    def test_timeout_reports_the_last_error(self) -> None:
-        with pytest.raises(nokap.PageLoadTimeout) as caught:
-            nokap.capture(html="<p>x</p>", wait_js="window.a.b", timeout=2)
-        assert caught.value.condition.startswith(
+    def test_timeout_reports_the_last_error(self, renderer: nokap.Renderer) -> None:
+        error = wait_after_load(renderer, "<p>x</p>", wait_js="window.a.b", timeout=2)
+        assert error.condition.startswith(
             "wait_js='window.a.b' to be truthy (it last threw TypeError:"
         )
 
     def test_timeout_with_a_pending_promise(self, renderer: nokap.Renderer) -> None:
-        start = time.monotonic()
-        with pytest.raises(nokap.PageLoadTimeout, match="promise hadn't settled"):
-            renderer.capture(
-                html="<p>x</p>", wait_js="new Promise(() => {})", timeout=2
-            )
-        assert time.monotonic() - start < 5
+        error = wait_after_load(
+            renderer, "<p>x</p>", wait_js="new Promise(() => {})", timeout=2
+        )
+        assert "promise hadn't settled" in error.condition
 
     def test_invalid_expression(self) -> None:
         with pytest.raises(ValueError, match="isn't a JavaScript expression"):
@@ -220,8 +249,9 @@ class TestWaitUntil:
         assert cap.timing["navigate"] >= 1
 
     def test_networkidle_timeout_names_the_open_request(self, server: str) -> None:
+        # The budget includes the load, so it has room for a slow one
         with pytest.raises(nokap.PageLoadTimeout) as caught:
-            nokap.capture(f"{server}/hang.html", wait_until="networkidle", timeout=3)
+            nokap.capture(f"{server}/hang.html", wait_until="networkidle", timeout=6)
         assert caught.value.condition == (
             f"the network to be idle (1 request still open: {server}/hang-text)"
         )
@@ -245,7 +275,8 @@ class TestWaitUntil:
             f"{server}/slow-image.html",
             selector="#box",
             wait_until="domcontentloaded",
-            timeout=2,
+            # Less than the image takes, but room for a slow load
+            timeout=8,
         )
         assert cap.height == 30
 
