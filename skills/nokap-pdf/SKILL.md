@@ -58,6 +58,9 @@ nokap.webshot("https://example.com", "styled.pdf", print_background=True)
 | `"legal"` | 8.5 × 14 |
 | `"tabloid"` | 11 × 17 |
 | `"ledger"` | 17 × 11 |
+| `"a0"` | 33.1 × 46.8 |
+| `"a1"` | 23.4 × 33.1 |
+| `"a2"` | 16.5 × 23.4 |
 | `"a3"` | 11.7 × 16.5 |
 | `"a4"` | 8.27 × 11.7 |
 | `"a5"` | 5.83 × 8.27 |
@@ -149,12 +152,15 @@ nokap from-html data.html table.pdf -s "table" -e 5
 
 1. `zoom` is ignored for PDF output. PDFs are vector format and always render at full resolution regardless of zoom setting.
 2. `selector="html"` triggers full-page PDF mode (with paper dimensions). Any other selector triggers element-bounded mode.
-3. Element-bounded PDFs use `print_background=True` by default (different from full-page PDFs which default to `False`).
+3. `print_background` defaults to `False` for both modes, so a styled table's background colors are left out unless you pass `print_background=True`.
 4. Full-page PDF margins are in **inches**, while `expand` (for element-bounded PDFs) is in **CSS pixels**.
 5. For HTML with dark backgrounds or colored table cells, always set `print_background=True` or the colors won't appear in the PDF.
 6. The `margins` parameter only applies to full-page PDFs. For element-bounded PDFs, use `expand` to add spacing.
 7. Paper size names are lowercase strings: `"letter"`, `"a4"`, `"legal"` (not `"Letter"` or `"A4"`).
 8. Element-bounded PDFs have selectable text so they're true vector PDFs, not rasterized images wrapped in PDF.
+9. A PDF is drawn with the page's print styles (`@media print`). Pass `media="screen"` to get what the page looks like on screen.
+10. For content drawn by JavaScript after `load` (charts, fetched data), pass `wait_for=` or `wait_js=` rather than a long `delay`.
+11. `nokap.capture(url, format="pdf")` returns the PDF's bytes without writing a file; its `diagnostics` list problems such as script errors and failed requests (a PDF is never checked for blankness). Pass `strict=True` to raise `CaptureProblemError` instead.
 
 ## Decision Table
 
