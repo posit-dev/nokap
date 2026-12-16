@@ -110,12 +110,23 @@ nokap.from_html(html, "report.pdf", page_size="letter", margins=1.0)
 table_html = "<table>...</table>"
 nokap.from_html(table_html, "table.pdf", selector="table", expand=5)
 
-# Great Tables to PDF
+```
+
+### Great Tables to PDF
+
+A Great Tables table makes its own element-bounded PDF with nokap, pinning the `"auto"` theme mode to light:
+
+```python
 import great_tables as gt
 
 table = gt.GT(df).tab_header(title="Q4 Results")
-nokap.from_html(table.as_raw_html(), "results.pdf", selector="table")
+table.gtsave("results.pdf")
+
+# The PDF's bytes, without a file (Great Tables newer than 1.3.0)
+pdf = table.as_image(format="pdf").data
 ```
+
+For PDF options that Great Tables doesn't pass on (`print_background=`, say), capture its HTML directly: `nokap.from_html(table.as_raw_html(), "results.pdf", selector="table", print_background=True)`.
 
 ## PDF from Local Files
 
@@ -171,6 +182,7 @@ nokap from-html data.html table.pdf -s "table" -e 5
 | Landscape PDF | `webshot(url, "out.pdf", landscape=True)` |
 | Table as vector PDF | `webshot(url, "out.pdf", selector="table")` |
 | Table PDF with styling | `from_html(html, "out.pdf", selector="table", print_background=True)` |
+| Great Tables table as PDF | `table.gtsave("out.pdf")`, or `table.as_image(format="pdf")` for bytes |
 | Chart element as PDF | `webshot(url, "out.pdf", selector="#chart", expand=10)` |
 | Printable with backgrounds | `webshot(url, "out.pdf", print_background=True)` |
 

@@ -34,16 +34,32 @@ Key differences from `webshot()`:
 
 ### Great Tables Integration
 
+Great Tables captures its tables with nokap itself, so use its methods rather than calling nokap on `as_raw_html()`. They select the table, pin a table in the `"auto"` theme mode to light (so the image doesn't follow the browser's color scheme), and leave out CSS that's shared across a page.
+
 ```python
 import great_tables as gt
-import nokap
 
-# Build a table
 table = gt.GT(df).tab_header(title="Sales Report")
 
-# Get the HTML and capture it
-html = table.as_raw_html()
-nokap.from_html(html, "table.png", selector="table", zoom=2, expand=10)
+# A file: PNG, JPEG, WebP or PDF, chosen by the extension
+table.gtsave("table.png", zoom=2, expand=10)
+table.gtsave("table.pdf")
+
+# In memory, for a web app, an email or a vision model (Great Tables newer than 1.3.0)
+img = table.as_image(max_size=1568)
+img.data, img.mime_type, img.width, img.height
+img.data_url()  # for <img src=...>
+img.alt_text    # the table in words, for alt=
+```
+
+`as_image()` returns a `TableImage`, which is a nokap `Capture` (`data`, `base64()`, `data_url()`, `save()`, `diagnostics`, `timing`) with `alt_text` added. It takes `format=` (`"png"`, `"jpeg"`, `"webp"`, `"pdf"`), `max_size=`, and `renderer=` (a `nokap.Renderer`) besides `gtsave()`'s `selector=`, `expand=`, `zoom=`, `delay=`, `vwidth=` and `vheight=`.
+
+With a Great Tables that doesn't have `as_image()` yet (1.3.0 and earlier), or for a nokap option that Great Tables doesn't pass on (like `block_network=`), capture the HTML directly:
+
+```python
+import nokap
+
+cap = nokap.capture(html=table.as_raw_html(), selector="table", expand=5, zoom=2)
 ```
 
 ### Plotly Integration
