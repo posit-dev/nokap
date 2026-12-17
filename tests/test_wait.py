@@ -283,17 +283,17 @@ class TestWaitUntil:
     def test_one_budget_for_load_and_waits(
         self, server: str, renderer: nokap.Renderer
     ) -> None:
-        # The page is idle after about 2.7 seconds, so the wait has the rest
-        # of the 5: separate budgets would take 7.7 seconds or more
+        # The page can't be idle until 2.2 seconds in, so separate budgets
+        # would take 12.2 seconds or more. The 10 leave room for a slow load.
         start = time.monotonic()
         with pytest.raises(nokap.PageLoadTimeout, match="wait_for='#nope'"):
             renderer.capture(
                 f"{server}/slower-fetch.html",
                 wait_until="networkidle",
                 wait_for="#nope",
-                timeout=5,
+                timeout=10,
             )
-        assert time.monotonic() - start < 6.5
+        assert time.monotonic() - start < 11.5
 
 
 # ---------------------------------------------------------------------------
