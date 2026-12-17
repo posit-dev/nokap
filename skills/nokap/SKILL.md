@@ -35,6 +35,8 @@ browser binary, or you can set `CHROME_PATH`.
 | Element-bounded PDF | `nokap.webshot(url, "out.pdf", selector="table")` |
 | Capture from HTML to PDF | `nokap.from_html(html_str, "out.pdf", selector="table")` |
 | Bytes without writing a file | `nokap.capture(url, format="png")` or `nokap.capture(html=html_str)` |
+| A Great Tables table as a file | `table.gtsave("out.png")` (or `.pdf`), which uses nokap |
+| A Great Tables table as bytes (e.g., for a vision model) | `table.as_image(max_size=1568)` (Great Tables newer than 1.3.0), a `Capture` with `alt_text` |
 | Dark mode or print styles | `nokap.webshot(url, "out.png", color_scheme="dark")` or `media="print"` |
 | Transparent background | `nokap.from_html(html_str, "out.png", background="transparent")` |
 | HTML with relative paths | `nokap.from_html(html_str, "out.png", base_url="site/")` |
